@@ -1,0 +1,15 @@
+TileFirst Mahjong includes work from this project.
+
+--------------------------------------------------------------------------------
+GoYomi (https://github.com/KilledByAPixel/GoYomi), © 2026 Frank Force,
+as modified in https://github.com/eputnam77/GoYomi
+Used in: src/announce.js, src/storage.js (nearly unchanged), src/turn.js,
+src/trainer.js, src/training.js, src/panel.js, style.css,
+.github/workflows/pages.yml (adapted)
+
+Licensed under the GNU General Public License, version 3. The text is in LICENSE.
+
+--------------------------------------------------------------------------------
+The practice card (src/card-data.js) was written for this project. It is not the
+National Mah Jongg League's card and copies none of its hands. This project isn't
+affiliated with, sponsored by or endorsed by the National Mah Jongg League.

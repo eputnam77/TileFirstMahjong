@@ -1,0 +1,15 @@
+{
+  "name": "tilefirst-mahjong",
+  "license": "GPL-3.0-only",
+  "version": "0.1.0",
+  "description": "American mahjong against AI players, with a coach that asks before you move and explains every decision.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node tools/build.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  }
+}

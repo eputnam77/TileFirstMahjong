@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TileFirst Mahjong</title>
+<meta name="description" content="Learn American mahjong by playing. Full games against AI players, with a coach that asks before you move, stops serious mistakes, and explains every decision.">
+<meta name="theme-color" content="#2f6b57">
+<link rel="canonical" href="https://eputnam77.github.io/TileFirstMahjong/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TileFirst Mahjong">
+<meta property="og:title" content="TileFirst Mahjong · Learn American mahjong with a coach that asks first">
+<meta property="og:description" content="Free, in your browser. Full games against AI players, with clues, best moves and plain-language feedback.">
+<meta property="og:url" content="https://eputnam77.github.io/TileFirstMahjong/">
+<meta property="og:image" content="https://eputnam77.github.io/TileFirstMahjong/social.png">
+<meta property="og:image:alt" content="A game of American mahjong next to the TileFirst coach">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<noscript><p style="margin:24px;font:16px system-ui">TileFirst Mahjong needs JavaScript to run. Please turn it on, or open the page in a current browser.</p></noscript>
+<div class="app">
+  <main class="board-col">
+    <header class="topbar">
+      <h1 class="brand">TileFirst <span>Mahjong</span></h1>
+      <div class="players"><span class="player" id="levelName"></span><span class="player" id="score" title="Your points over all games"></span></div>
+    </header>
+    <div class="table">
+      <div id="opps" class="opps"></div>
+      <section class="pile-box" aria-label="Discards"><div id="pile" class="pile"></div><div id="wall" class="wall"></div></section>
+      <div id="mineShown" class="shown mine-shown" aria-label="Your exposed groups"></div>
+      <div id="rack" class="rack" role="group" aria-label="Your tiles. Use the arrow keys to move and Enter to choose."></div>
+    </div>
+    <div id="message" class="message"></div>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+    <div id="actions" class="controls actions" hidden></div>
+    <div class="controls tools">
+      <button id="btnMahjong" title="Declare mahjong (M)">Mahjong!</button>
+      <button id="btnTrade" title="Trade a tile for a joker in an exposed group (J)">Trade for a joker</button>
+      <button id="btnUndo" title="Take back your last decision (U)">↶ Take back</button>
+      <button id="btnNew">New game</button>
+    </div>
+  </main>
+
+  <aside class="side">
+    <section id="trainer" class="card trainer" aria-label="Your coach">
+      <h2>Before you move
+        <span class="tr-voice">
+          <button id="btnRepeat" type="button" title="Say it again (R)" aria-label="Say it again">↻</button>
+          <button id="btnMute" type="button" title="Coach's voice on or off (S)" aria-label="Coach's voice">🔇</button>
+        </span>
+      </h2>
+      <div id="trainerBody"></div>
+    </section>
+    <section id="result" class="card score-panel" aria-label="Result" hidden></section>
+    <section class="card coach">
+      <h2>Coach</h2>
+      <div class="winbar"><div class="winbar-b" id="chance"></div></div>
+      <div id="chanceText" class="score-est"></div>
+      <div id="feedback" class="feedback"></div>
+    </section>
+    <section class="card">
+      <h2>Your chance to win</h2>
+      <div id="graph" class="graph"></div>
+    </section>
+  </aside>
+
+  <div class="more">
+    <section class="card wide">
+      <details class="fold-card" data-fold="card" open>
+        <summary><h2>The practice card</h2></summary>
+        <p class="small muted">Written for this app. This isn't the National Mah Jongg League's card, and we aren't connected with the League. To play in a League game, buy its current card.</p>
+        <p class="small muted">Each color is a different suit. The number shown is one example. F is a flower, D the dragon that goes with that color (Crak red, Bam green, Dot white). The number on the right is what the line is worth.</p>
+        <div id="card" class="the-card"></div>
+      </details>
+    </section>
+    <section class="card">
+      <h2>Settings</h2>
+      <div class="settings">
+        <label>Coach guidance <select id="optGuide"></select></label>
+        <small class="muted help">Before each decision the coach can ask what you see, and stop you before a serious mistake.</small>
+        <label class="inline"><input type="checkbox" id="optDist"> Show how close I am to each line</label>
+        <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
+        <label>AI speed <select id="optPace"><option value="1300">Slow</option><option value="700">Normal</option><option value="250">Fast</option></select></label>
+        <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
+        <label>Voice speed <select id="optRate"><option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></label>
+        <label class="inline"><input type="checkbox" id="optKeys"> Single-key shortcuts</label>
+        <div class="row"><button id="btnForget" type="button">Clear coach's memory</button></div>
+      </div>
+    </section>
+    <section class="card learn">
+      <h2>Learn</h2>
+      <details data-fold="rules" open>
+        <summary>The rules in one minute</summary>
+        <p><b>Goal:</b> be first to make 14 tiles that match one line on the card exactly.</p>
+        <p><b>The Charleston:</b> before play, everyone passes three tiles right, across, then left. You can do it a second time in reverse, and then trade up to three tiles with the player across.</p>
+        <p><b>Your turn:</b> draw a tile, then throw one.</p>
+        <p><b>Calling:</b> when someone throws a tile that finishes a group of three, four or five for you, you can call it. The group goes face up and can't change. You can call a single tile or a pair only when it gives you mahjong.</p>
+        <p><b>Jokers</b> stand in for any tile in a group of three or more, never in a pair or a single. On your turn, you can trade the real tile for a joker in anyone's exposed group.</p>
+        <p><b>Concealed lines</b> can't have exposed groups. You can still call your last tile.</p>
+        <p><b>Wall game:</b> if the tiles run out, nobody wins.</p>
+      </details>
+      <details data-fold="tips">
+        <summary>Tips</summary>
+        <ul>
+          <li>During the Charleston, look for a section, not a single line.</li>
+          <li>Finish pairs early. Jokers can't help there.</li>
+          <li>Don't call your first tile just because you can. It tells everyone your plan and closes off others.</li>
+          <li>Count what's gone. A pair that needs a tile you've seen three times won't come.</li>
+          <li>When someone has two or three groups showing, find their line and stop throwing what it needs.</li>
+        </ul>
+      </details>
+      <details data-fold="simple">
+        <summary>What's simplified here</summary>
+        <ul>
+          <li>You can't pass tiles you haven't looked at (a blind pass).</li>
+          <li>The game asks about a discard only when calling it could reasonably help. Your hand can't be ruled dead.</li>
+          <li>Drawing your own last tile pays double from everyone. The player who throws the winning tile pays double. There's no bonus for a hand without jokers.</li>
+        </ul>
+      </details>
+      <details data-fold="engine">
+        <summary>How the coach decides</summary>
+        <p>Chess has Stockfish and Go has KataGo. American mahjong has nothing like them, so TileFirst uses its own engine. It compares your hand with every way to make every line, then plays out the rest of the wall hundreds of times using only what you can see. Its percentages are estimates, not facts.</p>
+      </details>
+      <details data-fold="keys">
+        <summary>Keyboard</summary>
+        <p><kbd>Tab</kbd> to your tiles, then <kbd>←</kbd><kbd>→</kbd> move · <kbd>Enter</kbd> choose · <kbd>P</kbd> first button under your tiles · <kbd>M</kbd> mahjong · <kbd>J</kbd> trade for a joker<br>
+        <kbd>C</kbd> clue · <kbd>H</kbd> best moves · <kbd>N</kbd> what's next · <kbd>U</kbd> take back · <kbd>S</kbd> voice · <kbd>R</kbd> repeat · <kbd>Esc</kbd> cancel</p>
+      </details>
+    </section>
+    <footer class="credits">
+      Free and open source: <a href="https://github.com/eputnam77/TileFirstMahjong" target="_blank" rel="noopener">code</a> · <a href="https://github.com/eputnam77/TileFirstMahjong/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 license</a><br>
+      The coach and design are adapted from <a href="https://github.com/KilledByAPixel/GoYomi" target="_blank" rel="noopener">GoYomi</a> © 2026 Frank Force. Not affiliated with or endorsed by the National Mah Jongg League.
+    </footer>
+  </div>
+</div>
+<dialog id="newGame">
+  <form method="dialog">
+    <h2>New game</h2>
+    <fieldset><legend>Opponent strength</legend><div id="levelList" class="levels"></div></fieldset>
+    <menu><button type="button" id="dlgCancel">Cancel</button><button value="ok" class="primary">Start</button></menu>
+  </form>
+</dialog>
+</body>
+</html>
