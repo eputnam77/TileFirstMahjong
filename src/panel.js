@@ -26,7 +26,10 @@ export function faceHtml(t) {
   return `<b>${rankOf(t)}</b>${GLYPHS[suitOf(t)]}`;
 }
 export const tileClass = t => t < 27 ? `s${suitOf(t)}` : t < 31 ? 'wind' : t === 31 ? 's0' : t === 32 ? 's1' : t === 33 ? 's2' : 'plain';
-export const tileHtml = (t, cls = '') => `<span class="tile ${tileClass(t)} ${cls}" role="img" aria-label="${tileName(t)}" title="${tileName(t)}">${faceHtml(t)}</span>`;
+// What a tile is, for someone who hasn't met it: shown when the pointer rests on it.
+const KINDS = ['Craks are the red suit, numbered 1 to 9', 'Bams are the green suit, numbered 1 to 9', 'Dots are the blue suit, numbered 1 to 9'];
+export const tileAbout = t => `${tileName(t)}. ${t < 27 ? KINDS[suitOf(t)] : t < 31 ? 'One of the four winds' : t === FLOWER ? 'All eight flowers are the same' : t === JOKER ? 'Stands in for any tile in a group of three or more' : `The dragon that goes with ${['Craks', 'Bams', 'Dots'][t - 31]}`}.`;
+export const tileHtml = (t, cls = '') => `<span class="tile ${tileClass(t)} ${cls}" role="img" aria-label="${tileName(t)}" title="${tileAbout(t)}">${faceHtml(t)}</span>`;
 export const exposureHtml = e => `<span class="group" role="group" aria-label="${e.size} × ${tileName(e.tile)}${e.jokers ? `, ${plural(e.jokers, 'joker')}` : ''}">${Array.from({ length: e.size }, (_, i) => tileHtml(i < e.size - e.jokers ? e.tile : JOKER)).join('')}</span>`;
 
 // ------------------------------------------------------------------ the coach's panel
@@ -107,6 +110,34 @@ export const cardHtml = dist => CARD.sections.map(s => `<section class="cs"><h3>
   const d = dist && dist.get(l.id);
   return `<div class="cl${dist && d === Math.min(...dist.values()) ? ' near' : ''}"><div class="cl-top"><b>${l.name}</b><span class="muted">${dist ? `${d === undefined ? 'out of reach' : `${d} away`} · ` : ''}${l.closed ? 'concealed · ' : ''}${l.points}</span></div><div class="cl-p">${patternHtml(l)}</div><small class="muted">${l.note}${anyNumber(l)}</small></div>`;
 }).join('')}</section>`).join('');
+
+// The picture guide in Learn: [name, tiles to show, meaning].
+export const TILES = [
+  ['Craks', [0, 4, 8], 'A suit: red, 1 to 9. Short for "characters". The red dragon goes with it.'],
+  ['Bams', [9, 13, 17], 'A suit: green, 1 to 9. Short for "bamboo". The green dragon goes with it.'],
+  ['Dots', [18, 22, 26], 'A suit: blue, 1 to 9. The white dragon goes with it.'],
+  ['Winds', [27, 28, 29, 30], 'North, East, West and South. They have no numbers and no suit.'],
+  ['Dragons', [31, 32, 33], 'Red, green and white. Each goes with one suit. White is the empty frame, also called Soap.'],
+  ['Flowers', [FLOWER], 'All eight count as the same tile.'],
+  ['Jokers', [JOKER], 'Stand in for any tile in a group of three or more, never in a pair or a single.'],
+];
+export const GROUPS = [
+  ['Pair', [2, 2], 'Two of the same tile. No jokers.'],
+  ['Three (pung)', [2, 2, 2], 'Three of the same tile.'],
+  ['Four (kong)', [2, 2, 2, 2], 'Four of the same tile.'],
+  ['Five (quint)', [2, 2, 2, 2, JOKER], 'Five of the same tile. There are only four of most tiles, so it usually needs a joker.'],
+];
+// One idea from each section of the card, by section id. The meanings are the card's own.
+export const SECTION_TILES = { mirrors: [1, 7], stairs: [2, 3, 4], echoes: [3, 12, 21], compass: [27, 28, 29, 30], dragons: [31, 32, 33], garden: [FLOWER, FLOWER, FLOWER], quiet: [0, 0, 1, 1] };
+const TERMS = [
+  ['The card', 'the list of winning hands. Each one is a <b>line</b>, and lines are grouped into <b>sections</b>.'], ['Wall', 'the face-down tiles you draw from.'],
+  ['Charleston', 'the passing of tiles before play starts.'], ['Call', 'take the tile someone just threw, to finish a group.'],
+  ['Exposed', 'face up on the table, after a call.'], ['Concealed', 'kept in your hand, where nobody sees it.'], ['East', 'the player who starts.'], ['Mahjong', 'a finished hand. You win.'],
+];
+const gallery = items => `<dl class="gallery">${items.map(([name, tiles, about]) => `<div><span class="gal-tiles">${tiles.map(t => tileHtml(t)).join('')}</span><dt>${name}</dt><dd>${about}</dd></div>`).join('')}</dl>`;
+export const galleryHtml = () => `${gallery(TILES)}<h3>Groups</h3>${gallery(GROUPS)}<h3>Sections of the practice card</h3>
+  <p>The coach uses these names for kinds of hand. They belong to this app's card, so players elsewhere won't know them.</p>${gallery(CARD.sections.map(s => [s.name, SECTION_TILES[s.id], s.about]))}
+  <h3>Other words</h3><ul>${TERMS.map(([name, about]) => `<li><b>${name}:</b> ${about}</li>`).join('')}</ul>`;
 
 // Chance to win after each decision, mistakes marked. points: [{ chance, key, color }]
 export function graphHtml(points) {

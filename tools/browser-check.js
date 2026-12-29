@@ -82,7 +82,13 @@ const SCENARIOS = {
     await p.run(press('#btnNew'));
     await p.run('document.querySelector("#levelList input[value=\\"3\\"]").checked = true');
     await p.run(press('#newGame button[value="ok"]'));
-    await p.until('tileFirst.settings.level === 3 && document.getElementById("levelName").textContent.includes("Crane")', 'a game at the level chosen');
+    await p.until('tileFirst.settings.level === 3 && document.getElementById("optLevel").selectedOptions[0].text.includes("Crane")', 'a game at the level chosen');
+    await p.run('{ const el = document.getElementById("optLevel"); el.value = "4"; el.dispatchEvent(new Event("change")); }');
+    await p.run(press('#btnTheme'));
+    const theme = await p.run('document.documentElement.dataset.theme');
+    if (!theme) p.problem('The light and dark button did nothing.');
+    await p.load();
+    await p.until(`document.getElementById("optLevel").value === "4" && document.documentElement.dataset.theme === "${theme}"`, 'the strength and the colors to be remembered');
   } },
   failingWorker: { before: `${settings()} window.Worker = class { postMessage() { setTimeout(() => this.onerror(), 5); } };`, go: p => p.play() },
   blockedStorage: { before: 'Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } });', async go(p) {

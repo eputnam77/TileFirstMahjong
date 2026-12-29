@@ -12,8 +12,9 @@ import { safeStorage } from './storage.js';
 import { readSettings, readGame, writeGame } from './saved.js';
 import { createSession, resultText, pointsFor, ME } from './session.js';
 import { createLog } from './log.js';
+import { wireTheme } from './theme.js';
 import { initAnnouncer, announce, setSpeech, setSpeechRate, hush, repeatLast, speechAvailable } from './announce.js';
-import { faceHtml, tileClass, tileHtml, exposureHtml, trainerHtml, feedbackHtml, reviewHtml, cardHtml, graphHtml } from './panel.js';
+import { faceHtml, tileClass, tileHtml, tileAbout, galleryHtml, exposureHtml, trainerHtml, feedbackHtml, reviewHtml, cardHtml, graphHtml } from './panel.js';
 
 /** @type {(id: string) => any} */
 const $ = id => document.getElementById(id);
@@ -113,7 +114,7 @@ function rackHtml() {
     const at = fresh.indexOf(x), isNew = i === drawnAt || at >= 0;
     if (at >= 0) fresh.splice(at, 1);
     const cls = [picked.includes(i) && 'up', prop === x && hand.indexOf(x) === i && 'up', isNew && 'new', clue.includes(x) && 'clue', look.includes(x) && 'look'].filter(Boolean);
-    return `<button class="tile ${tileClass(x)} ${cls.join(' ')}" data-i="${i}" data-k="t${i}" ${giving ? `aria-pressed="${picked.includes(i)}"` : ''} aria-label="${tileName(x)}${isNew ? ', new' : ''}" title="${tileName(x)}" tabindex="${i === cursor ? 0 : -1}">${faceHtml(x)}</button>`;
+    return `<button class="tile ${tileClass(x)} ${cls.join(' ')}" data-i="${i}" data-k="t${i}" ${giving ? `aria-pressed="${picked.includes(i)}"` : ''} aria-label="${tileName(x)}${isNew ? ', new' : ''}" title="${tileAbout(x)}" tabindex="${i === cursor ? 0 : -1}">${faceHtml(x)}</button>`;
   }).join('');
 }
 let cursor = 0;
@@ -174,7 +175,8 @@ function render() {
   setHTML($('actions'), actionsHtml());
   $('actions').hidden = !$('actions').innerHTML;
   $('message').textContent = messageText();
-  $('levelName').textContent = `${LEVELS[settings.level].name}${game.dealer === ME ? ' · you are East' : ''}`;
+  $('optLevel').value = String(settings.level);
+  $('youEast').hidden = game.dealer !== ME;
   $('score').textContent = `${settings.score > 0 ? '+' : ''}${settings.score} points`;
 
   const t = trainer.turn, off = settings.guide === 'off';
@@ -255,6 +257,7 @@ $('btnRepeat').onclick = repeatLast;
 $('btnNew').onclick = () => { find(`#levelList input[value="${settings.level}"]`).checked = true; $('newGame').showModal(); };
 $('dlgCancel').onclick = () => $('newGame').close();
 $('newGame').addEventListener('close', () => { if ($('newGame').returnValue === 'ok') session.start(+new FormData($('newGame').querySelector('form')).get('level')); $('newGame').returnValue = ''; });
+$('gallery').innerHTML = galleryHtml();
 $('levelList').innerHTML = LEVELS.map((l, i) => `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1}. ${l.name}</b><small>${l.blurb}</small></span></label>`).join('');
 
 const KEYS = { c: () => trainer.canHelp() && trainer.clue(), h: () => trainer.canHelp() && trainer.showBest(), n: () => session.feedback.length && acts.next(), m: () => session.declare(), j: () => session.trade(), u: () => session.takeBack(), s: () => setVoice(!settings.speak), r: repeatLast,
@@ -268,6 +271,13 @@ document.addEventListener('keydown', e => {
 
 const bind = (id, key, get) => { const el = $(id); if (el.type === 'checkbox') el.checked = settings[key]; else el.value = settings[key]; el.onchange = () => { settings[key] = get(el); savePrefs(); applyPrefs(); render(); }; };
 function applyPrefs() { setSpeech(settings.speak); setSpeechRate(settings.rate); }
+$('optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1}. ${l.name}</option>`).join('');
+// Picked with a pointer, it gives the letter keys back to the game.
+let pointed = false;
+$('optLevel').addEventListener('pointerdown', () => { pointed = true; });
+$('optLevel').addEventListener('keydown', () => { pointed = false; });
+$('optLevel').onchange = e => { settings.level = +e.target.value; savePrefs(); if (pointed) e.target.blur(); };
+wireTheme($('btnTheme'), () => settings.theme, theme => { settings.theme = theme; savePrefs(); });
 $('optGuide').innerHTML = GUIDES.map(g => `<option value="${g.key}">${g.label}</option>`).join('');
 bind('optGuide', 'guide', el => el.value);
 bind('optPace', 'pace', el => +el.value);

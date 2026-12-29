@@ -26,7 +26,12 @@
   <main class="board-col">
     <header class="topbar">
       <h1 class="brand">TileFirst <span>Mahjong</span></h1>
-      <div class="players"><span class="player" id="levelName"></span><span class="player" id="score" title="Your points over all games"></span></div>
+      <div class="players">
+        <span class="player">AI <select id="optLevel" class="level-pick" aria-label="Opponents' strength" title="How strong the other three players are. You can change it at any time."></select></span>
+        <span class="player" id="youEast" title="East starts the game">You are East</span>
+        <span class="player" id="score" title="Your points over all games"></span>
+      </div>
+      <button id="btnTheme" class="theme" type="button"></button>
     </header>
     <div class="table">
       <div id="opps" class="opps"></div>
@@ -50,10 +55,10 @@
     <div id="announcer" class="sr-only" aria-live="polite"></div>
     <div id="actions" class="controls actions" hidden></div>
     <div class="controls tools">
-      <button id="btnMahjong" title="Declare mahjong (M)">Mahjong!</button>
+      <button id="btnMahjong" title="Declare that your hand is finished, and win (M)">Mahjong!</button>
       <button id="btnTrade" title="Trade a tile for a joker in an exposed group (J)">Trade for a joker</button>
       <button id="btnUndo" title="Take back your last decision (U)">↶ Take back</button>
-      <button id="btnNew">New game</button>
+      <button id="btnNew" class="primary">New game</button>
     </div>
   </main>
 
@@ -94,17 +99,42 @@
       <div class="settings">
         <label>Coach guidance <select id="optGuide"></select></label>
         <small class="muted help">Before each decision the coach can ask what you see, and stop you before a serious mistake.</small>
-        <label class="inline"><input type="checkbox" id="optDist"> Show how close I am to each line</label>
-        <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
-        <label>AI speed <select id="optPace"><option value="1300">Slow</option><option value="700">Normal</option><option value="250">Fast</option></select></label>
-        <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
-        <label>Voice speed <select id="optRate"><option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></label>
-        <label class="inline"><input type="checkbox" id="optKeys"> Single-key shortcuts</label>
-        <div class="row"><button id="btnForget" type="button">Clear coach's memory</button></div>
+        <details class="fold" data-fold="coach">
+          <summary>More coach options</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="optDist"> Show how close I am to each line</label>
+          </div>
+        </details>
+        <details class="fold" data-fold="game">
+          <summary>Game and keyboard</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
+            <small class="muted help">Win and the next game is a level up; lose and it's a level down.</small>
+            <label>AI speed <select id="optPace"><option value="1300">Slow</option><option value="700">Normal</option><option value="250">Fast</option></select></label>
+            <label class="inline"><input type="checkbox" id="optKeys"> Single-key shortcuts</label>
+          </div>
+        </details>
+        <details class="fold" data-fold="sound">
+          <summary>Sound and voice</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
+            <label>Voice speed <select id="optRate"><option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option></select></label>
+          </div>
+        </details>
+        <details class="fold" data-fold="files">
+          <summary>Coach's memory</summary>
+          <div class="fold-body">
+            <div class="row"><button id="btnForget" type="button">Clear coach's memory</button></div>
+          </div>
+        </details>
       </div>
     </section>
     <section class="card learn">
       <h2>Learn</h2>
+      <details data-fold="pieces">
+        <summary>Tiles and words, in pictures</summary>
+        <div id="gallery"></div>
+      </details>
       <details data-fold="rules" open>
         <summary>The rules in one minute</summary>
         <p><b>Goal:</b> be first to make 14 tiles that match one line on the card exactly.</p>

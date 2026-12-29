@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-TileFirst Mahjong is a browser game for learning American mahjong: three AI players and a coach, all client-side. Plain ES modules and hand-written CSS, no framework, no runtime dependencies. It follows GoYomi's design: full games where the learner thinks first, no puzzles or drills.
+TileFirst Mahjong is a browser game for learning American mahjong: three AI players and a coach, all client-side. Plain ES modules and hand-written CSS, no framework, no runtime dependencies. It follows StoneFirst Go's design (a fork of GoYomi): full games where the learner thinks first, no puzzles or drills.
 
 ## Commands
 
@@ -35,7 +35,7 @@ A line has 14 tiles and no tile in two of its groups; `cardProblems` checks. Aft
 - `engine.js`, `worker.js`: the same code in a Web Worker, or on the page if that fails.
 - `coach.js`: grades, reasons, best moves, what's next. `questions.js`: questions, judging, clues. `challenge.js`: stopping mistakes.
 - `turn.js`: a pure reducer for one decision. `trainer.js` runs it. `training.js`: memory and review.
-- `session.js`: the game loop, and what happens when a step fails. `app.js`: DOM and controls. `panel.js`: HTML.
+- `session.js`: the game loop, and what happens when a step fails. `app.js`: DOM and controls. `panel.js`: HTML, and the picture guide in Learn. `theme.js`: light and dark (the same file is in StoneFirst Go and PieceFirstCheckers).
 - `saved.js`: checks stored games and settings. `log.js`: the problem report. `errors.js`, `types.js`: the kinds of failure, and the shapes passed around.
 
 ## Rules to keep
