@@ -7,6 +7,7 @@ import { LINES, openTo } from './card.js';
 import { JOKER, TYPES, countsOf, fullSet } from './tiles.js';
 import { LEVELS } from './ai.js';
 import { GRADES } from './coach.js';
+import { THEMES } from './theme.js';
 import { GUIDES } from './trainer.js';
 import { SavedDataError } from './errors.js';
 
@@ -19,10 +20,11 @@ const parse = text => { try { return JSON.parse(text); } catch { return null; } 
 
 // ------------------------------------------------------------------ settings
 
-export const DEFAULTS = { level: 1, guide: 'every', speak: false, rate: 1, pace: 700, ladder: true, keys: true, dist: false, score: 0, folds: {} };
+export const DEFAULTS = { level: 1, guide: 'every', speak: false, rate: 1, pace: 700, ladder: true, keys: true, dist: false, score: 0, theme: 'auto', folds: {} };
 const VALID = {
   level: v => isWhole(v, 0, LEVELS.length - 1), guide: v => GUIDES.some(g => g.key === v),
   rate: v => Number.isFinite(v) && v >= 0.5 && v <= 2, pace: v => Number.isFinite(v) && v >= 0 && v <= 5000, score: v => Number.isSafeInteger(v),
+  theme: v => THEMES.includes(v),
   folds: v => isObject(v) && Object.values(v).every(x => typeof x === 'boolean'),
 };
 export function readSettings(text) {

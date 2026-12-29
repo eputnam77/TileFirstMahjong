@@ -5,6 +5,9 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CARD } from '../src/card-data.js';
+import { TILES, SECTION_TILES, galleryHtml, tileAbout } from '../src/panel.js';
+import { TYPES, tileName, suitOf } from '../src/tiles.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), page = readFileSync(join(root, 'index.html'), 'utf8');
 
@@ -22,4 +25,10 @@ test('the build is complete and uses relative links', () => {
     const app = readFileSync(join(out, files.find(f => f.startsWith('app.'))), 'utf8');
     assert.ok(app.includes(files.find(f => f.startsWith('worker.'))));
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('the picture guide shows every kind of tile and every section of the card', () => {
+  const shown = new Set(TILES.flatMap(([, tiles]) => tiles.map(t => suitOf(t) < 0 ? t : `suit ${suitOf(t)}`)));
+  for (let t = 0; t < TYPES; t++) { assert.ok(shown.has(suitOf(t) < 0 ? t : `suit ${suitOf(t)}`), tileName(t)); assert.ok(tileAbout(t).startsWith(`${tileName(t)}. `)); }
+  assert.deepEqual(Object.keys(SECTION_TILES), CARD.sections.map(s => s.id));
+  for (const s of CARD.sections) assert.ok(galleryHtml().includes(`<dt>${s.name}</dt><dd>${s.about}</dd>`), s.name);
 });

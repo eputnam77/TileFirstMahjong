@@ -19,8 +19,9 @@
   --vh: 100vh;
 }
 @supports (height: 100svh) { :root { --vh: 100svh; } }
+/* Dark: when the computer asks for it, or the button does (theme.js). The same colors twice. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #1b1916;
     --card: #25221e;
     --ink: #ece6da;
@@ -32,6 +33,18 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1916;
+  --card: #25221e;
+  --ink: #ece6da;
+  --muted: #a39a8b;
+  --line: #3a352e;
+  --accent: #d7674c;
+  --btn: #2f2b26;
+  --btn-hover: #3a352f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .25);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -79,7 +92,8 @@ kbd {
 }
 .brand { font-weight: 750; font-size: 20px; letter-spacing: .2px; margin: 0; }
 .brand span { color: var(--accent); font-weight: 600; }
-.players { display: flex; gap: 8px; }
+.players { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.theme { padding: 5px 9px; border-radius: 999px; }
 .player {
   display: flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px;
   background: var(--card); border: 2px solid transparent; box-shadow: var(--shadow); font-size: 14px;
@@ -265,7 +279,11 @@ menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 1
 .cl-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; } .cl-top .muted { font-size: 12.5px; }
 .cl-p { font: 700 16px/1.5 ui-monospace, Consolas, monospace; word-spacing: 1px; }
 .cl small { font-size: 12px; }
-@media (prefers-color-scheme: dark) { .cl-p .s0 { color: #ff8d80; } .cl-p .s1 { color: #6fcf97; } .cl-p .s2 { color: #82b8ff; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cl-p { --s0: #ff8d80; --s1: #6fcf97; --s2: #82b8ff; }
+}
+:root[data-theme="dark"] .cl-p { --s0: #ff8d80; --s1: #6fcf97; --s2: #82b8ff; }
+.cl-p .s0 { color: var(--s0, #b8322a); } .cl-p .s1 { color: var(--s1, #217a43); } .cl-p .s2 { color: var(--s2, #235ea8); }
 
 /* One column: the question goes right under the tiles. */
 @media (max-width: 900px) {
@@ -284,3 +302,15 @@ menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 1
   .opps { gap: 5px; } .opp { padding: 5px 6px; min-height: 56px; } .shown { --w: 17px; } .mine-shown { --w: 30px; } .pile { --w: 23px; } .pile-box { min-height: 92px; padding: 7px; }
   .topbar { gap: 6px; } .player { font-size: 12.5px; padding: 4px 9px; }
 }
+
+/* The picture guide in Learn. */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 10px 0; }
+.gal-tiles { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 4px; --w: 27px; }
+.gal-tiles .tile small { display: none; }
+.gallery dt { font-weight: 650; font-size: 14px; }
+.gallery dd { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.learn h3 { font-size: 14px; margin: 12px 0 0; }
+/* The opponent's strength, picked on its badge. */
+.level-pick { padding: 1px 2px 1px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); color: var(--ink); font-weight: 600; cursor: pointer; }
+.level-pick:hover { background: var(--btn-hover); }
+.player[hidden] { display: none; }
