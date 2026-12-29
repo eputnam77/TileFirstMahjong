@@ -1,6 +1,40 @@
 # AI Reliability Architecture Implementation Plan
 
-Reviewed 29 December 2026, branch `claude-code-setup` at `d3c14aa`. This is a plan: no code was changed. Unfinished work in progress goes in `local/ai-notes.md`, not here.
+Reviewed 29 December 2026, branch `claude-code-setup` at `d3c14aa`. The findings below describe the code as it was then. Unfinished work in progress goes in `local/ai-notes.md`, not here.
+
+## Status
+
+Updated 29 December 2026, on the branch `reliability`.
+
+| Task | State |
+|---|---|
+| 1. Dependable browser check | Done |
+| 2. Engine time limit | Done |
+| 3. Catch failures, and offer a way on | Done. **Try again** was added to the buttons planned. |
+| 4. Check the page before it goes live | CI step added, not yet run on GitHub. **To do: the ruleset for `main`.** |
+| 5. Check saved games and settings | Done |
+| 6. Fault injection as a test | Done: `browser-check.js --all` |
+| 7. Fuzz test | Done |
+| 8. Pinned engine reads | Done: 24 positions |
+| 9. Linting | Done |
+| 10. Warn when nothing is saved | Done |
+| 11. Dependencies and Node | Files added. **To do: turn on CodeQL.** |
+| 12. Problem report | Done |
+| 13. Type checks | Done for `src/`, without strict mode |
+| 14. Game loop out of `app.js` | Done: `src/session.js` |
+| 15. Content Security Policy | Done |
+| 16. Measuring workflow | File added, not yet run on GitHub |
+
+**Checked before committing:** 79 unit tests, lint and types pass. All 11 browser scenarios pass on the source and the built site, and passed four more times in a row on the source. Six faults planted in copies of the page were each caught. The engine's 24 pinned reads match the version on `main`, so there's no sign that the coach's advice has changed.
+
+**Still open**
+1. Push the branch and open a pull request. Confirm the browser check runs on GitHub's Linux machines: so far it has only run on Windows with Edge.
+2. Add a ruleset for `main` that requires a pull request and the `build` check (task 4).
+3. Turn on CodeQL's default setup (task 11).
+4. Run **Measure the engine** once from the Actions tab (task 16).
+5. Try the page in Firefox, Safari, on a phone, and with a screen reader. None of this has been done.
+
+A game that fails stays saved, unlike the plan for task 3: reloading is then another way to try again, and the message always offers a new game.
 
 **In short.** The rules, the engine and the coach are in good shape. The weak part is the thin layer that connects them to the browser: if something fails there, the game can stop without a word. Four P0 tasks fix that and stop a broken page from shipping.
 
@@ -203,20 +237,19 @@ Three kinds are enough. `ProviderError`, `ParseError` and `RetryableError` would
 
 | Kind | Example | What happens |
 |---|---|---|
-| `RuleError` | An illegal move reaches `apply` | A bug: show the task 3 message |
+| `RuleError` | An illegal or unknown move reaches `apply` | A bug: show the task 3 message |
 | `EngineError` | The engine fails in the worker and on the page | Show the task 3 message |
 | `SavedDataError` | A damaged save or setting | Drop it, use defaults, carry on |
 
 ## Release checklist
 
-A push to `main` publishes the site, so go through this before merging. Items marked * need a task above first.
+A push to `main` publishes the site, so go through this before merging.
 
-- [ ] CI passes: tests and build
-- [ ] CI passes: lint* and the browser check on the built site*
+- [ ] CI passes: lint, types, tests, build, and the browser check on the built site
 - [ ] After a change to the page: played a few turns by keyboard, and looked at it on a narrow screen
 - [ ] After a change to the saved format: raised its version, and tried a save from the live site
-- [ ] After a change to the card: `node tools/levels.js 60`, no League hands, and the notice still shows
-- [ ] After a change to the engine: `levels.js`, `calibrate.js` and `coach-audit.js` rerun, and pinned reads* reviewed
+- [ ] After a change to the card: raised its `version`, `node tools/levels.js 60`, no League hands, and the notice still shows
+- [ ] After a change to the engine: `levels.js`, `calibrate.js` and `coach-audit.js` rerun, and the changes to the pinned reads reviewed
 - [ ] README figures still true
 - [ ] After publishing: opened the live site and made one move
 

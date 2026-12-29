@@ -7,16 +7,18 @@ TileFirst Mahjong is a browser game for learning American mahjong: three AI play
 ## Commands
 
 ```
-npm test                          # node --test test/*.test.js, about a second
+npm test                          # node --test test/*.test.js, a second or two
+npm run lint                      # ESLint; npm run types checks the JSDoc types
 node --test test/coach.test.js    # one file
 npm run build                     # dist/, bundled with esbuild
 node tools/levels.js 60           # level against level; also: levels.js 60 3 4 for one pair
 node tools/coach-audit.js 45      # grades against a deep read
 node tools/calibrate.js 60        # stated win chances against real results
-node tools/browser-check.js       # plays the opening in headless Edge or Chrome
+node tools/browser-check.js       # plays the opening in headless Edge or Chrome; --all adds more, and faults
+node tools/update-reads.js        # rewrites the pinned engine reads, after a change you meant
 ```
 
-To run from source, serve the repo root and open `index.html`. `window.tileFirst` in the console exposes the state. `app.js` has no unit tests: run `tools/browser-check.js` after changing it, `panel.js`, `index.html` or `style.css`.
+To run from source, serve the repo root and open `index.html`. `window.tileFirst` in the console exposes the state. `app.js` has no unit tests: run `tools/browser-check.js --all` after changing it, `session.js`, `panel.js`, `index.html` or `style.css`. CI runs all of these except the measuring tools.
 
 ## The card: read this before touching it
 
@@ -33,7 +35,8 @@ A line has 14 tiles and no tile in two of its groups; `cardProblems` checks. Aft
 - `engine.js`, `worker.js`: the same code in a Web Worker, or on the page if that fails.
 - `coach.js`: grades, reasons, best moves, what's next. `questions.js`: questions, judging, clues. `challenge.js`: stopping mistakes.
 - `turn.js`: a pure reducer for one decision. `trainer.js` runs it. `training.js`: memory and review.
-- `panel.js`: HTML. `app.js`: state, game loop, DOM.
+- `session.js`: the game loop, and what happens when a step fails. `app.js`: DOM and controls. `panel.js`: HTML.
+- `saved.js`: checks stored games and settings. `log.js`: the problem report. `errors.js`, `types.js`: the kinds of failure, and the shapes passed around.
 
 ## Rules to keep
 
@@ -41,6 +44,9 @@ A line has 14 tiles and no tile in two of its groups; `cardProblems` checks. Aft
 - Nothing said before the move names the best move, unless the player asks for best moves.
 - A move shown as best is graded from the same read, so it can't then be called a mistake.
 - The player can always skip a question or play anyway.
+- A failure is never silent: in `session.js`, work goes through `run`, and errors end in `fail`, which offers a way on.
+- Nothing read from storage is trusted. If the saved format changes, old saves must load or be dropped, and `saved.js` needs a test for it. A changed card needs a new `version`.
+- Nothing the player does leaves the device.
 - Announce whatever changes on the table, for screen readers. Use `setHTML` so focus stays put.
 
 ## Working here
