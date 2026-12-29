@@ -13,9 +13,10 @@ npm run build                     # dist/, bundled with esbuild
 node tools/levels.js 60           # level against level; also: levels.js 60 3 4 for one pair
 node tools/coach-audit.js 45      # grades against a deep read
 node tools/calibrate.js 60        # stated win chances against real results
+node tools/browser-check.js       # plays the opening in headless Edge or Chrome
 ```
 
-To run from source, serve the repo root and open `index.html`. `window.tileFirst` in the console exposes the state. `app.js` has no unit tests: check changes to it in a browser.
+To run from source, serve the repo root and open `index.html`. `window.tileFirst` in the console exposes the state. `app.js` has no unit tests: run `tools/browser-check.js` after changing it, `panel.js`, `index.html` or `style.css`.
 
 ## The card: read this before touching it
 
@@ -41,3 +42,12 @@ A line has 14 tiles and no tile in two of its groups; `cardProblems` checks. Aft
 - A move shown as best is graded from the same read, so it can't then be called a mistake.
 - The player can always skip a question or play anyway.
 - Announce whatever changes on the table, for screen readers. Use `setHTML` so focus stays put.
+
+## Working here
+
+- For a change to three or more source files, agree a plan first.
+- A hook (`.claude/hooks/run-tests.js`) runs the tests after each Edit or Write to code, and at the end of a turn if code has uncommitted changes. It reports only failures.
+- The Explore agent runs on Haiku: good for finding code. Confirm any bug it reports before acting on it.
+- Before committing a larger change to `evaluate.js`, `coach.js` or `questions.js`, suggest `/code-review`.
+- `dist/` is generated: change the source and run `npm run build`.
+- `local/ai-notes.md` (not committed) holds unfinished work. Read it when picking a task back up; update it when stopping partway.

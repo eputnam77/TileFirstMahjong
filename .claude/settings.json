@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "opusplan",
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(node --test *)",
+      "Bash(node tools/levels.js *)",
+      "Bash(node tools/coach-audit.js *)",
+      "Bash(node tools/calibrate.js *)",
+      "Bash(node tools/browser-check.js *)",
+      "PowerShell(npm test)",
+      "PowerShell(npm run build)",
+      "PowerShell(node --test *)",
+      "PowerShell(node tools/levels.js *)",
+      "PowerShell(node tools/coach-audit.js *)",
+      "PowerShell(node tools/calibrate.js *)",
+      "PowerShell(node tools/browser-check.js *)"
+    ],
+    "ask": [
+      "Edit(/src/card-data.js)"
+    ],
+    "deny": [
+      "Read(/node_modules/**)",
+      "Read(/dist/**)",
+      "Edit(/node_modules/**)",
+      "Edit(/dist/**)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/run-tests.js"
+            ],
+            "timeout": 60,
+            "statusMessage": "Running tests"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/run-tests.js"
+            ],
+            "timeout": 60,
+            "statusMessage": "Running tests"
+          }
+        ]
+      }
+    ]
+  }
+}
