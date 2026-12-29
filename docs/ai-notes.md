@@ -11,7 +11,7 @@ Updated 29 December 2026, on the branch `reliability`.
 | 1. Dependable browser check | Done |
 | 2. Engine time limit | Done |
 | 3. Catch failures, and offer a way on | Done. **Try again** was added to the buttons planned. |
-| 4. Check the page before it goes live | CI step added, not yet run on GitHub. **To do: the ruleset for `main`.** |
+| 4. Check the page before it goes live | Done. `main` needs a pull request with a passing `build` check, and nobody can bypass that. |
 | 5. Check saved games and settings | Done |
 | 6. Fault injection as a test | Done: `browser-check.js --all` |
 | 7. Fuzz test | Done |
@@ -25,14 +25,12 @@ Updated 29 December 2026, on the branch `reliability`.
 | 15. Content Security Policy | Done |
 | 16. Measuring workflow | File added, not yet run on GitHub |
 
-**Checked before committing:** 79 unit tests, lint and types pass. All 11 browser scenarios pass on the source and the built site, and passed four more times in a row on the source. Six faults planted in copies of the page were each caught. The engine's 24 pinned reads match the version on `main`, so there's no sign that the coach's advice has changed.
+**Checked before committing:** 79 unit tests, lint and types pass. All 11 browser scenarios pass on the source and the built site, and passed four more times in a row on the source. Six faults planted in copies of the page were each caught. The 11 scenarios also pass on GitHub's Linux machines (pull request 1). The engine's 24 pinned reads match the version on `main`, so there's no sign that the coach's advice has changed.
 
 **Still open**
-1. Push the branch and open a pull request. Confirm the browser check runs on GitHub's Linux machines: so far it has only run on Windows with Edge.
-2. Add a ruleset for `main` that requires a pull request and the `build` check (task 4).
-3. Turn on CodeQL's default setup (task 11).
-4. Run **Measure the engine** once from the Actions tab (task 16).
-5. Try the page in Firefox, Safari, on a phone, and with a screen reader. None of this has been done.
+1. Turn on CodeQL's default setup (task 11).
+2. After merging, run **Measure the engine** once from the Actions tab (task 16).
+3. Try the page in Firefox, Safari, on a phone, and with a screen reader. None of this has been done.
 
 A game that fails stays saved, unlike the plan for task 3: reloading is then another way to try again, and the message always offers a new game.
 
