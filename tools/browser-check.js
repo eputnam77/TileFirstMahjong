@@ -84,7 +84,11 @@ try {
   }
   if (!errors.length) {
     for (const k of ['clue', 'best', 'next']) if (!done[k]) errors.push(`Never got to try "${k}".`);
-    if (!await run('document.getElementById("announcer").textContent.trim()')) errors.push('Nothing was announced for screen readers.');
+    // The region is emptied for a moment before each announcement, so look more than once.
+    const heard = () => run('document.getElementById("announcer").textContent.trim()');
+    let text = await heard();
+    for (const until = Date.now() + 1000; !text && Date.now() < until; text = await heard()) await wait(20);
+    if (!text) errors.push('Nothing was announced for screen readers.');
   }
   if (shot) writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
   if (errors.length) { console.error(`Browser check failed:\n${[...new Set(errors)].join('\n')}`); process.exitCode = 1; }
