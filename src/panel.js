@@ -52,7 +52,7 @@ export function trainerHtml(trainer, ctx) {
   const helpers = [!turn.clue && button('clue', 'Give me a clue'), button('best', turn.showed ? 'Hide best moves' : 'Show best moves')];
   const shown = clueHtml(turn.clue) + (turn.showed && ctx.hints ? hintsHtml(ctx.hints) : '');
   switch (turn.stage) {
-    case 'waiting': return ask(ctx.waiting) + help('Watch what they throw and what they show.');
+    case 'waiting': return ask(ctx.waiting) + help('Watch what they throw and show.');
     case 'reading': return ask('Look over your tiles.') + help('I\'m reading the position. You can also just play.');
     case 'asking': case 'after': return (turn.stage === 'asking' ? response : '') + ask(q.text) + help(q.help) + actions([
       ...(q.choices || []).map((c, i) => button('choose', c.label, { id: i })), button('skip', 'Skip'), turn.stage === 'asking' && button('clue', 'Give me a clue')]);

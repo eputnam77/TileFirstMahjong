@@ -46,19 +46,19 @@ const builders = {
     if (!dist.size) return null;
     const good = [...dist].filter(([, d]) => d === best).map(([s]) => s);
     return { kind: 'plan', input: 'choice', dist: Object.fromEntries(dist), best, good, choices: pickSections(good, ctx.view.seq),
-      text: 'Which part of the card fits your hand best?', help: 'Look for what you have most of: pairs, flowers, winds, or numbers that belong together.' };
+      text: 'Which part of the card fits your hand best?', help: 'What do you have most of: pairs, flowers, winds, or numbers that go together?' };
   },
   distance: ctx => {
     const [near] = nearest(ctx.analysis, countsOf(ctx.view.hand), mineOf(ctx));
     return near ? { kind: 'distance', input: 'choice', answer: near.dist, section: near.hand.line.section, choices: around(near.dist),
-      text: 'How many more tiles does your closest line need?', help: 'Pick the line you\'re nearest to and count the gaps. A joker fills a gap in any group of three or more.' } : null;
+      text: 'How many more tiles does your closest line need?', help: 'Count the gaps in it. A joker fills a gap in any group of three or more.' } : null;
   },
   spare: ctx => {
     const near = nearest(ctx.analysis, countsOf(ctx.view.hand), mineOf(ctx), 1), best = near.filter(n => n.dist === near[0].dist);
     if (!near.length) return null;
     const used = list => uniq(list.flatMap(n => n.hand.tiles));
     return { kind: 'spare', input: 'tile', used: used(near), always: best[0].hand.tiles.filter(t => best.every(n => n.hand.tiles.includes(t))), lines: uniq(best.map(n => n.hand.line.name)).length,
-      text: 'Which of your tiles helps you least?', help: 'Tap one tile. This is only an answer: nothing leaves your hand.' };
+      text: 'Which of your tiles helps you least?', help: 'Tap one. It stays in your hand.' };
   },
   left: ctx => {
     const [near] = nearest(ctx.analysis, countsOf(ctx.view.hand), mineOf(ctx));
@@ -66,7 +66,7 @@ const builders = {
     if (!want) return null;
     const have = ctx.view.hand.filter(t => t === want.tile).length;
     return { kind: 'left', input: 'choice', tile: want.tile, answer: ctx.analysis.unseen[want.tile], have, choices: numbers(0, 4),
-      text: `How many ${tileName(want.tile)} tiles haven't you seen yet?`, help: 'There are four of each. Take away the ones in your hand, the discards and the exposed groups.' };
+      text: `How many ${tileName(want.tile)} tiles haven't you seen yet?`, help: 'There are four of each. Subtract the ones you can see, in your hand and on the table.' };
   },
   watch: ctx => {
     const list = ctx.view.exposures.map((e, seat) => ({ e, seat })).filter(x => x.seat !== ctx.view.seat && x.e.length).sort((a, b) => b.e.length - a.e.length)[0];
@@ -78,14 +78,14 @@ const builders = {
   },
   jokers: ctx => ctx.view.phase === 'discard' && ctx.view.exposures.some(l => l.some(e => e.jokers)) ? {
     kind: 'jokers', input: 'choice', swaps: swapsFor(ctx.view.hand, ctx.view.exposures), choices: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }],
-    text: 'Can you trade one of your tiles for a joker on the table?', help: 'Look at the exposed groups. If a joker stands in for a tile you hold, you can swap them on your turn.',
+    text: 'Can you trade one of your tiles for a joker on the table?', help: 'If an exposed joker stands in for a tile you hold, you can swap them on your turn.',
   } : null,
   call: ctx => {
     if (ctx.view.phase !== 'call') return null;
     const { mahjong, sizes } = callOptions(ctx.view), now = nearest(ctx.analysis, countsOf(ctx.view.hand), mineOf(ctx))[0]?.dist ?? 14;
     const after = Math.min(...ctx.analysis.moves.filter(m => m.move.type === 'expose').map(m => nearest(ctx.analysis, m.counts, m.exposures)[0]?.dist ?? 14));
     return mahjong || !sizes.length ? null : { kind: 'call', input: 'choice', now, after, choices: [{ value: 'yes', label: 'Yes, closer' }, { value: 'no', label: 'No' }],
-      text: `Would calling the ${tileName(ctx.view.last.tile)} bring you closer to mahjong?`, help: 'Count the tiles your closest line needs now, and then with this group on show.' };
+      text: `Would calling the ${tileName(ctx.view.last.tile)} bring you closer to mahjong?`, help: 'Count the tiles you need now, then with this group on show.' };
   },
 };
 
@@ -209,9 +209,9 @@ export function clueFor({ view, analysis }) {
   }
   if (view.phase === 'call') {
     const { tile } = view.last;
-    return { intro: 'Weigh these three things before you answer.', areas: [
+    return { intro: 'Weigh these three things.', areas: [
       { name: 'The tile', fact: unseen[tile] ? `${unseen[tile]} more could still turn up` : 'this is the last one' },
-      { name: 'Your jokers', fact: counts[JOKER] ? `you hold ${counts[JOKER]}, which can finish a group without a call` : 'you have none to fill a gap' },
+      { name: 'Your jokers', fact: counts[JOKER] ? `you hold ${counts[JOKER]}, which can fill a group without a call` : 'you have none to fill a gap' },
       { name: 'The time left', fact: `about ${plural(Math.round(view.wall / 4), 'more draw')} for you before the wall runs out` },
     ] };
   }
@@ -219,7 +219,7 @@ export function clueFor({ view, analysis }) {
   const others = giving ? uniq(view.hand).filter(t => t !== JOKER && !best.move.tiles.includes(t)) : analysis.moves.slice(1).filter(m => m.move.type === 'discard' && m.move.tile !== JOKER).map(m => m.move.tile);
   const tiles = pickThree(firstTiles, others).sort((a, b) => a - b);
   return {
-    intro: !giving ? 'The best tile to throw is one of these three.' : firstTiles.length ? 'At least one of these belongs in the best pass.' : 'Look hard at these before you give any away. Passing fewer tiles is allowed.',
+    intro: !giving ? 'The best tile to throw is one of these three.' : firstTiles.length ? 'At least one of these belongs in the best pass.' : 'Look at these before you give any away. You may pass fewer.',
     areas: tiles.map(t => ({ tile: t, name: tileName(t), fact: `you hold ${counts[t]}, and ${unseen[t]} ${unseen[t] === 1 ? 'hasn\'t' : 'haven\'t'} been seen` })),
   };
 }

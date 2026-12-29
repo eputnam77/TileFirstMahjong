@@ -34,6 +34,7 @@ A line has 14 tiles and no tile in two of its groups; `cardProblems` checks. Aft
 - `ai.js`: `LEVELS` and `choose`. Values were set by self-play; measure after changing them.
 - `engine.js`, `worker.js`: the same code in a Web Worker, or on the page if that fails.
 - `coach.js`: grades, reasons, best moves, what's next. `questions.js`: questions, judging, clues. `challenge.js`: stopping mistakes.
+- What the coach says is short, plain American English, the same in all four trainers: a grade (Best, Good, Not the best, Mistake, Big mistake), bullets that start with a verb ("Keeps Twin Mirrors going."), then "Better: ...".
 - `turn.js`: a pure reducer for one decision. `trainer.js` runs it. `training.js`: memory and review.
 - `session.js`: the game loop, and what happens when a step fails. `app.js`: DOM and controls. `panel.js`: HTML, and the picture guide in Learn. `theme.js`: light and dark (the same file is in StoneFirst Go and PieceFirstCheckers).
 - `saved.js`: checks stored games and settings. `log.js`: the problem report. `errors.js`, `types.js`: the kinds of failure, and the shapes passed around.
