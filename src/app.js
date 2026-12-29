@@ -135,7 +135,7 @@ async function play(move, notes) {
     if (next.received.length) announce(`You got ${next.received.map(tileName).join(', ')}.`);
     if (f) {
       const nv = viewOf(next, ME), unseen = unseenBy(nv);
-      f.next = whatsNext({ counts: countsOf(nv.hand), exposures: [], unseen, lines: closest(countsOf(nv.hand), [], unseen, 1).map(c => ({ hand: c.hand, p: c.dist ? 1 / c.dist : 1 })) });
+      f.next = whatsNext({ counts: countsOf(nv.hand), exposures: [], unseen, passing: next.phase !== 'discard' && next.phase !== 'call', lines: closest(countsOf(nv.hand), [], unseen, 1).map(c => ({ hand: c.hand, p: c.dist ? 1 / c.dist : 1 })) });
     }
   } else if (game.phase === 'call') next = await theirMove(my, asClaim(move));
   else next = apply(game, move);

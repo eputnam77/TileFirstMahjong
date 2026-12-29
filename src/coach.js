@@ -151,7 +151,8 @@ export const winners = (counts, exposures, unseen) => unseen.flatMap((n, t) => {
 
 // The plan after a move: { plan, watch: [..], next, tiles }. counts and
 // exposures: what the player has after it; lines: that move's best lines.
-export function whatsNext({ counts, exposures, lines, unseen }) {
+// passing: the Charleston isn't over, so nothing can be thrown or called yet.
+export function whatsNext({ counts, exposures, lines, unseen, passing = false }) {
   const line = lines.find(l => l.p > 0) || lines[0];
   if (!line) return { plan: 'No line on the card can still be finished. Play safe: throw tiles that are already on the table.', watch: [], next: '', tiles: [] };
   const { hand } = line, need = missing(hand, counts, exposures), dist = closestDist(hand, counts, exposures);
@@ -162,6 +163,9 @@ export function whatsNext({ counts, exposures, lines, unseen }) {
     return { plan, tiles: last, watch: [`Any ${join(last.map(tileName)).replace(/ and /, ' or ')} wins, drawn or thrown.`], next: 'You\'re one tile away. Check every discard, and call mahjong when you see it.' };
   }
   const call = hand.line.closed ? [] : need.filter(n => n.big && n.n <= 1 + jokers), draw = need.filter(n => !call.includes(n)), left = n => `${tileName(n.tile)} (${unseen[n.tile]} not seen)`;
+  if (passing) {
+    return { plan, tiles: need.map(n => n.tile), watch: [`Still needed: ${join(need.map(left))}.`], next: `Keep what ${second ? 'both lines use' : 'this line uses'}. Pass tiles ${second ? 'neither needs' : 'it doesn\'t need'}.` };
+  }
   const watch = [
     call.length && `Call these if they're thrown: ${join(call.map(left))}.`,
     draw.length && `${hand.line.closed ? 'Draw these yourself, as this hand stays concealed' : 'You can\'t call these yet'}: ${join(draw.map(left))}.`,

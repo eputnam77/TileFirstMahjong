@@ -69,6 +69,14 @@ test('throwing a joker is explained by what the hand still needs', () => {
   assert.equal(analysis.moves[0], joker);
   assert.match(whyGood(analysis, joker, view)[0], /Weather Vane only needs pairs or singles/);
 });
+test('what\'s next never talks about discards while tiles are still being passed', () => {
+  for (const { analysis } of spots.filter(s => s.view.phase === 'pass')) {
+    const n = whatsNext({ ...analysis.moves[0], unseen: analysis.unseen, passing: true });
+    assert.ok(!/thrown|call|discard/i.test([...n.watch, n.next].join(' ')), JSON.stringify(n));
+    assert.match(n.next, /Pass tiles/);
+  }
+  assert.ok(spots.some(s => s.view.phase === 'pass'));
+});
 test('what\'s next always has a plan', () => { for (const { analysis } of spots) for (const m of analysis.moves.slice(0, 3)) if (m.key !== 'mahjong') assert.ok(whatsNext({ ...m, unseen: analysis.unseen }).plan); });
 
 test('every question has one right answer it accepts', () => {
