@@ -14,14 +14,17 @@ export const answer = ({ kind, view, options, level }) => kind === 'analyze' ? p
 // trainer.js lets a move through unchecked after 12.
 const LIMIT_MS = 10000;
 
-export function createEngine(makeWorker, { limit = LIMIT_MS } = {}) {
+/** @param {() => any} makeWorker @param {{ limit?: number, onGiveUp?: (why: string) => void }} [options] @returns {import('./types.js').Engine} */
+export function createEngine(makeWorker, { limit = LIMIT_MS, onGiveUp = () => {} } = {}) {
   let worker = null, next = 1;
   const waiting = new Map();
   const local = job => Promise.resolve().then(() => answer(job)).catch(error => { throw new EngineError(`The engine couldn't answer (${job.kind}): ${error.message}`, { cause: error }); });
   const take = id => { const w = waiting.get(id); if (w) { waiting.delete(id); clearTimeout(w.timer); } return w; };
   const here = w => local(w.job).then(w.done, w.fail);
   // For good: a worker that failed once isn't trusted again.
-  const giveUp = () => {
+  const giveUp = why => {
+    if (!worker) return;
+    onGiveUp(why);
     const old = worker;
     worker = null;
     if (old && old.terminate) old.terminate();
@@ -34,12 +37,13 @@ export function createEngine(makeWorker, { limit = LIMIT_MS } = {}) {
       if (!w) return;
       if (data.error) here(w); else w.done(data.result);
     };
-    worker.onerror = worker.onmessageerror = giveUp;
+    worker.onerror = () => giveUp('stopped');
+    worker.onmessageerror = () => giveUp('unreadable answer');
   } catch { worker = null; }
   const ask = job => worker ? new Promise((done, fail) => {
     const id = next++;
-    waiting.set(id, { job, done, fail, timer: setTimeout(giveUp, limit) });
-    try { worker.postMessage({ id, job }); } catch { giveUp(); }
+    waiting.set(id, { job, done, fail, timer: setTimeout(() => giveUp('no answer in time'), limit) });
+    try { worker.postMessage({ id, job }); } catch { giveUp('request refused'); }
   }) : local(job);
   return {
     analyze: (view, options) => ask({ kind: 'analyze', view, options }).then(unpack),

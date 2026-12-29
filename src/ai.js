@@ -18,6 +18,7 @@ const gauss = random => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Ma
 
 // The action a seat takes: { type: 'give', tiles }, 'discard', 'swap', 'mahjong',
 // 'skip' or 'expose'.
+/** @param {import('./types.js').View} view @param {number} level @returns {import('./types.js').Move} */
 export function choose(view, level) {
   const L = LEVELS[level], random = rng(hash(`${level}|${view.seq}|${view.seat}|${view.hand}|${view.wall}`));
   const counts = countsOf(view.hand), mine = view.exposures[view.seat], unseen = unseenBy(view), noisy = v => v + L.noise * gauss(random);
@@ -71,6 +72,7 @@ export function choose(view, level) {
   if (!sizes.length) return { type: 'skip' };
   if (L.samples) return playedOut();
   const { tile } = view.last;
+  /** @type {{ move: import('./types.js').Move, v: number }} */
   let best = { move: { type: 'skip' }, v: noisy(glance(counts, mine, unseen)) };
   for (const size of sizes) {
     const own = Math.min(size - 1, counts[tile]), jokers = size - 1 - own, shown = [...mine, { tile, size, jokers }], c = [...counts];

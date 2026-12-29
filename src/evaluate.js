@@ -212,6 +212,7 @@ function givingChoices(view, unseen, count) {
 // value is what choices are compared by: the chance to win, less the risk of
 // throwing somebody else their last tile.
 // salt: other shuffles, to check one read against another (tools/coach-audit.js).
+/** @param {import('./types.js').View} view @param {{ samples?: number, also?: import('./types.js').Move[], salt?: number }} [options] @returns {import('./types.js').Read} */
 export function analyze(view, { samples = 600, also = [], salt = 0 } = {}) {
   const unseen = unseenBy(view), counts = countsOf(view.hand), mine = view.exposures[view.seat], seed = seedOf(view) + salt, after = view.dealer + 1;
   const risk = view.phase === 'discard' || view.phase === 'call' ? dangers(view, unseen) : new Float64Array(TYPES);
@@ -243,7 +244,7 @@ export function analyze(view, { samples = 600, also = [], salt = 0 } = {}) {
       const extra = choices.slice(0, 3).flatMap(ts => [ts.slice(0, 2), ts.slice(1), [ts[0], ts[2]], [ts[0]], [ts[1]], [ts[2]]]);
       choices.push([], ...extra);
     }
-    const all = new Map([...choices, ...also.map(m => m.tiles)].map(ts => [sorted(ts).join(), sorted(ts)]));
+    const all = new Map([...choices, ...also.flatMap(m => m.type === 'give' ? [m.tiles] : [])].map(ts => [sorted(ts).join(), sorted(ts)]));
     for (const tiles of all.values()) {
       const c = [...counts];
       for (const t of tiles) c[t]--;

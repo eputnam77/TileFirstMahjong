@@ -14,6 +14,7 @@ export const PASSES = [
 
 // phase: 'pass' (passNo says which) -> 'vote' after the third -> 'courtesy'
 //   -> 'discard' (turn has 14 tiles) -> 'call' (others may claim) -> ... -> 'over'
+/** @returns {import('./types.js').State} */
 export function newGame({ seed = 1, dealer = 0 } = {}) {
   const wall = shuffle(fullSet(), rng(seed)), hands = [0, 1, 2, 3].map(() => []);
   for (let s = 0; s < 4; s++) hands[(dealer + s) % 4] = sorted(wall.splice(0, s === 0 ? 14 : 13));
@@ -106,6 +107,7 @@ const actions = {
   },
 };
 
+/** @param {import('./types.js').State} state @param {any} action @returns {import('./types.js').State} */
 export function apply(state, action) {
   if (!Object.hasOwn(actions, action.type)) throw new RuleError(`There's no "${action.type}" action.`);
   const s = { ...state, hands: [...state.hands], exposures: [...state.exposures], wall: [...state.wall], seq: state.seq + 1 };
@@ -117,6 +119,7 @@ export function apply(state, action) {
 
 // Everything the AI and the coach may use: nothing here depends on another
 // player's hidden tiles or on the order of the wall.
+/** @param {import('./types.js').State} s @param {number} seat @returns {import('./types.js').View} */
 export function viewOf(s, seat) {
   return {
     seat, phase: s.phase, seq: s.seq, dealer: s.dealer, passNo: s.passNo, turn: s.turn, hand: s.hands[seat], drawn: s.turn === seat ? s.drawn : null,
@@ -125,6 +128,7 @@ export function viewOf(s, seat) {
 }
 
 // Tiles by type that this seat hasn't seen: in the wall or another player's hand.
+/** @param {import('./types.js').View} view @returns {number[]} */
 export function unseenBy(view) {
   const u = Array.from({ length: TYPES }, (_, t) => copies(t));
   for (const t of view.hand) u[t]--;
@@ -139,6 +143,7 @@ const WORTH_ASKING = 2;
 
 // What this seat may do with the discard: { mahjong, sizes }. sizes: groups it
 // can expose that fit a line it could still reasonably make.
+/** @param {import('./types.js').View} view @returns {{ mahjong: boolean, sizes: number[] }} */
 export function callOptions(view) {
   const none = { mahjong: false, sizes: [] };
   if (view.phase !== 'call' || view.last.seat === view.seat || view.last.tile === JOKER) return none;

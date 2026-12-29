@@ -18,7 +18,9 @@ const CHECK_MS = 12000; // the longest a move waits to be checked
 // analysis(): the read of this decision, or null while it's being made.
 // price(move): asks for a move the read left out; onRead() follows.
 export function createTrainer(app, { random = Math.random, now = () => Date.now(), later = (f, ms) => setTimeout(f, ms), cancel = clearTimeout } = {}) {
-  let turn = initialTurn, timer = 0, said = { response: null, prompt: '' };
+  /** @type {import('./types.js').Turn} */
+  let turn = initialTurn;
+  let timer = 0, said = { response: null, prompt: '' };
 
   const promptText = () => {
     const q = currentQuestion(turn), v = app.view();

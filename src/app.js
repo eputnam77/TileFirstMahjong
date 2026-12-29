@@ -1,226 +1,96 @@
-// The page: holds the state, runs the game loop, and draws. What to think and
-// say lives in the DOM-free modules.
-import { newGame, apply, viewOf, callOptions, swapsFor, canWin, passable, unseenBy, PASSES } from './game.js';
+// The page: what the player sees and presses. The game loop is session.js; what
+// to think and say lives in the other DOM-free modules.
+import { callOptions, passable, unseenBy, PASSES } from './game.js';
 import { JOKER, countsOf, tileName, plural, sorted } from './tiles.js';
 import { closest } from './card.js';
-import { LEVELS, asClaim } from './ai.js';
+import { LEVELS } from './ai.js';
 import { createEngine } from './engine.js';
-import { SEAT_NAMES, feedbackFor, findMove, hintsFor, moveName, whatsNext, isMistake } from './coach.js';
-import { createTrainer, GUIDES } from './trainer.js';
+import { SEAT_NAMES, hintsFor, moveName, isMistake } from './coach.js';
+import { GUIDES } from './trainer.js';
 import { trainingStore, reviewOf } from './training.js';
 import { safeStorage } from './storage.js';
+import { readSettings, readGame, writeGame } from './saved.js';
+import { createSession, resultText, pointsFor, ME } from './session.js';
+import { createLog } from './log.js';
 import { initAnnouncer, announce, setSpeech, setSpeechRate, hush, repeatLast, speechAvailable } from './announce.js';
 import { faceHtml, tileClass, tileHtml, exposureHtml, trainerHtml, feedbackHtml, reviewHtml, cardHtml, graphHtml } from './panel.js';
 
+/** @type {(id: string) => any} */
 const $ = id => document.getElementById(id);
-const ME = 0, SAVE = 'tileFirst.game.v1', PREFS = 'tileFirst.settings.v1';
-const storage = safeStorage(), store = trainingStore(storage);
-const read = key => { try { return JSON.parse(storage.getItem(key)); } catch { return null; } };
-const write = (key, value) => { try { storage.setItem(key, JSON.stringify(value)); } catch { /* it only forgets */ } };
+/** @type {(selector: string) => any} */
+const find = selector => document.querySelector(selector);
+const SAVE = 'tileFirst.game.v1', PREFS = 'tileFirst.settings.v1';
+const storage = safeStorage(), store = trainingStore(storage), log = createLog();
+const read = key => { try { return storage.getItem(key); } catch { return null; } };
 
-const settings = { level: 1, guide: 'every', speak: false, rate: 1, pace: 700, ladder: true, keys: true, dist: false, score: 0, folds: {}, ...read(PREFS) };
-settings.level = Math.min(LEVELS.length - 1, Math.max(0, settings.level | 0));
-const engine = createEngine(() => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }));
+let warned = false;
+function write(key, text) {
+  try { storage.setItem(key, text); } catch { /* it only forgets */ }
+  if (storage.durable || warned) return;
+  warned = true;
+  log.add('storage', 'not durable');
+  // Once the step that's saving is done, so its own message doesn't replace this one.
+  setTimeout(() => flash('This browser isn\'t saving your game. If you close or reload the page, it will be gone.', 15000), 50);
+}
 
-let game = null, gameId = '', past = [], feedback = [], points = [], seen = new Set();
-let analysis = null, epoch = 0, picked = [], showNext = false, flashText = '', pending = null, counted = false;
+const settings = readSettings(read(PREFS));
+const savePrefs = () => write(PREFS, JSON.stringify(settings));
+const engine = createEngine(() => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), { onGiveUp: why => log.add('worker', why) });
 
-const savePrefs = () => write(PREFS, settings);
-const saveGame = () => write(SAVE, { game, gameId, feedback: feedback.slice(-80), points, counted });
-const view = () => viewOf(game, ME);
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
-// ------------------------------------------------------------------ whose decision
-
-const canCall = () => { if (game.phase !== 'call' || game.last.seat === ME) return false; const o = callOptions(view()); return o.mahjong || o.sizes.length > 0; };
-const mine = () => game.phase === 'pass' || game.phase === 'courtesy' || (game.phase === 'discard' && game.turn === ME) || canCall();
-
-const trainer = createTrainer({
-  active: () => !!game && settings.guide !== 'off' && !busy && mine(), view, analysis: () => analysis, price, quiet: () => seen.has(game.seq),
-  guide: () => settings.guide, gameId: () => gameId, store, play, announce, hush, render: () => render(),
+let picked = [], showNext = false, flashText = '';
+const session = createSession({
+  engine, settings, store, log, savePrefs, announce, hush, flash, render, showTrouble,
+  save: what => write(SAVE, writeGame(what)), newTurn() { picked = []; }, newFeedback() { showNext = false; },
 });
+const { trainer, view } = session;
 
-let busy = false; // the player's move is being carried out
-async function price(move) {
-  const my = epoch, an = await engine.analyze(view(), { also: [move] });
-  if (my !== epoch) return;
-  analysis = an;
-  trainer.onRead();
-  if (pending) propose(pending);
-  render();
-}
+function flash(text, ms = 5000) { flashText = text; announce(text); render(); setTimeout(() => { if (flashText === text) { flashText = ''; render(); } }, ms); }
 
-// Moves the game along until the player has something to decide.
-async function drive() {
-  const my = ++epoch;
-  busy = false; analysis = null; picked = []; pending = null;
-  saveGame();
-  render();
-  if (game.phase === 'over') { finishGame(); return; }
-  if (game.phase === 'vote') { announce('The first Charleston is done. Do you want a second one?'); return; }
-  if (mine()) {
-    const an = await engine.analyze(view(), {});
-    if (my !== epoch) return;
-    analysis = an;
-    trainer.onRead();
-    if (pending) propose(pending);
-    render();
-    return;
-  }
-  const next = await theirMove(my, null);
-  if (my !== epoch || !next) return;
-  game = next;
-  drive();
-}
+// ------------------------------------------------------------------ tapping tiles
 
-// What the AIs do now, given the player's claim on a discard.
-async function theirMove(my, claim) {
-  if (game.phase === 'call') {
-    const claims = await Promise.all([0, 1, 2, 3].map(s => s === ME ? claim : s === game.last.seat || !anyCall(s) ? null : engine.choose(viewOf(game, s), settings.level).then(asClaim)));
-    if (my !== epoch) return null;
-    if (game.last.seat !== ME && !claim) await wait(settings.pace / 2);
-    const next = apply(game, { type: 'resolve', claims });
-    if (next.phase === 'over' && next.result.winner !== ME && next.result.winner !== undefined) return next;
-    if (next.exposures !== game.exposures) for (const s of [1, 2, 3]) if (next.exposures[s].length > game.exposures[s].length) announce(`${SEAT_NAMES[s]} called ${tileName(game.last.tile)} for a group of ${next.exposures[s].at(-1).size}.`);
-    return next;
-  }
-  const seat = game.turn;
-  const [move] = await Promise.all([engine.choose(viewOf(game, seat), settings.level), wait(settings.pace)]);
-  if (my !== epoch) return null;
-  const next = apply(game, move);
-  if (move.type === 'discard') announce(`${SEAT_NAMES[seat]} threw ${tileName(move.tile)}.`);
-  if (move.type === 'swap') announce(`${SEAT_NAMES[seat]} traded a ${tileName(move.tile)} for a joker.`);
-  return next;
-}
-const anyCall = s => { const o = callOptions(viewOf(game, s)); return o.mahjong || o.sizes.length > 0; };
-
-// ------------------------------------------------------------------ the player's moves
-
-// A move the player wants: through the coach, or straight on when it's off.
-function propose(move) {
-  if (settings.guide !== 'off' && trainer.turn.stage !== 'waiting') {
-    if (!trainer.canPropose()) { flash('Answer the question first, or press Skip.'); return; }
-    trainer.act({ type: 'PROPOSED', move });
-    return;
-  }
-  pending = move;
-  if (!analysis) return;
-  if (!findMove(analysis, move)) { price(move); return; }
-  pending = null;
-  play(move, []);
-}
-
-// Carries out a move that has been settled.
-async function play(move, notes) {
-  if (busy) return;
-  const my = ++epoch, v = view(), an = analysis, f = an && feedbackFor(an, move, v), m = an && findMove(an, move);
-  busy = true;
-  past.push({ game, feedback: feedback.length, points: points.length });
-  seen.add(game.seq);
-  if (f) {
-    f.notes = notes;
-    if (v.phase === 'discard' && move.type === 'discard' && swapsFor(v.hand, v.exposures).length) f.notes = [...notes, `You could have traded ${tileName(swapsFor(v.hand, v.exposures)[0].tile)} for a joker first.`];
-    f.next = move.type === 'mahjong' || move.type === 'give' ? null : whatsNext({ counts: m.counts, exposures: m.exposures, lines: m.lines, unseen: an.unseen });
-    feedback.push(f);
-    points.push({ chance: f.grade.chance, key: f.grade.key, color: f.grade.color });
-    showNext = false;
-    announce([`${f.grade.label}.`, ...notes, f.text[0] || '', f.better ? `Better: ${f.better.name}.` : ''].join(' '));
-  }
-  render();
-  let next;
-  if (move.type === 'give') {
-    const picks = await Promise.all([1, 2, 3].map(s => engine.choose(viewOf(game, s), settings.level)));
-    if (my !== epoch) return;
-    next = apply(game, { type: game.phase, picks: [move.tiles, ...picks.map(p => p.tiles)] });
-    if (next.received.length) announce(`You got ${next.received.map(tileName).join(', ')}.`);
-    if (f) {
-      const nv = viewOf(next, ME), unseen = unseenBy(nv);
-      f.next = whatsNext({ counts: countsOf(nv.hand), exposures: [], unseen, passing: next.phase !== 'discard' && next.phase !== 'call', lines: closest(countsOf(nv.hand), [], unseen, 1).map(c => ({ hand: c.hand, p: c.dist ? 1 / c.dist : 1 })) });
-    }
-  } else if (game.phase === 'call') next = await theirMove(my, asClaim(move));
-  else next = apply(game, move);
-  if (my !== epoch || !next) return;
-  game = next;
-  drive();
-}
-
-function declare() {
-  const v = view();
-  if (game.phase === 'discard' && game.turn === ME ? canWin(v.hand, v.exposures[ME]) : game.phase === 'call' && callOptions(v).mahjong) { hush(); play({ type: 'mahjong' }, []); return; }
-  flash('Not yet: your tiles don\'t match a line on the card.');
-}
-function trade() {
-  if (game.phase !== 'discard' || game.turn !== ME || busy) { flash('You can trade for a joker on your own turn.'); return; }
-  const [s] = swapsFor(game.hands[ME], game.exposures);
-  if (!s) { flash(game.exposures.some(l => l.some(e => e.jokers)) ? 'You don\'t hold the tile that joker stands in for.' : 'There\'s no joker in an exposed group yet.'); return; }
-  past.push({ game, feedback: feedback.length, points: points.length });
-  game = apply(game, { type: 'swap', ...s });
-  announce(`You traded ${tileName(s.tile)} for a joker.`);
-  drive();
-}
 function tapTile(t) {
-  if (busy || !mine()) return;
+  const { game } = session;
+  if (session.busy || !session.mine()) return;
   const q = settings.guide !== 'off' && trainer.question;
   if (q && q.input === 'tile') { trainer.act({ type: 'TILE', tile: t }); return; }
-  if (game.phase === 'discard') { propose({ type: 'discard', tile: t }); return; }
+  if (game.phase === 'discard') { session.propose({ type: 'discard', tile: t }); return; }
   if (game.phase === 'call') { flash('Answer with the buttons under your tiles.'); return; }
-  if (t === JOKER) { flash('Jokers can\'t be passed.'); return; }
+  if (t === JOKER) flash('Jokers can\'t be passed.');
 }
 function toggle(index) {
-  const t = game.hands[ME][index];
+  const t = session.game.hands[ME][index];
   if (picked.includes(index)) picked = picked.filter(i => i !== index);
   else if (picked.length < 3) picked = [...picked, index];
   else { flash('Three tiles at most. Tap one again to put it back.'); return; }
   announce(`${tileName(t)} ${picked.includes(index) ? 'chosen' : 'put back'}. ${picked.length} chosen.`, { cursor: true });
   render();
 }
-function takeBack() {
-  if (trainer.withdraw()) return;
-  const p = past.pop();
-  if (!p) { flash('Nothing to take back.'); return; }
-  hush();
-  game = p.game; feedback.length = p.feedback; points.length = p.points;
-  announce('Taken back.');
-  drive();
-}
-function flash(text) { flashText = text; announce(text); render(); const at = text; setTimeout(() => { if (flashText === at) { flashText = ''; render(); } }, 5000); }
 
-// ------------------------------------------------------------------ start and end
+// ------------------------------------------------------------------ when something fails
 
-function start(level = settings.level) {
-  settings.level = level;
-  savePrefs();
-  hush();
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  game = newGame({ seed, dealer: seed % 4 });
-  gameId = `${Date.now()}-${seed}`;
-  past = []; feedback = []; points = []; seen = new Set(); counted = false;
-  announce(`New game against ${LEVELS[level].name}. ${game.dealer === ME ? 'You are East.' : `${SEAT_NAMES[game.dealer]} is East.`}`);
-  drive();
+// Kept apart from render(), which may be what failed.
+function showTrouble(error) {
+  console.error(error);
+  $('trouble').hidden = false;
+  $('btnTroubleUndo').hidden = !session.canTakeBack;
+  $('report').hidden = true;
+  $('btnReport').textContent = 'Copy problem report';
+  announce('Something went wrong, and the game has stopped. You can try again, take back your last move, or start a new game.');
 }
-function resultText() {
-  const r = game.result;
-  if (r.wall) return 'Wall game: the tiles ran out, and nobody won.';
-  const who = r.winner === ME ? 'You win' : `${SEAT_NAMES[r.winner]} wins`;
-  return `${who} with ${r.name}${r.from === null ? ', drawing the last tile' : r.from === ME ? ', on your discard' : `, on ${SEAT_NAMES[r.from]}'s discard`}.`;
+async function copyReport() {
+  const { game, gameId, failure } = session;
+  const text = log.report({ error: failure, state: game, about: { Build: import.meta.url.split('/').pop(), Browser: navigator.userAgent, Game: gameId, Level: LEVELS[settings.level].name, 'Coach guidance': settings.guide } });
+  try { await navigator.clipboard.writeText(text); announce('Report copied.'); $('btnReport').textContent = 'Copied'; }
+  catch { $('report').value = text; $('report').hidden = false; $('report').select(); announce('Copy the report from the box.'); }
 }
-// The winner is paid double by everyone after drawing the last tile, or double by whoever threw it.
-function pointsFor(r) {
-  if (r.wall) return 0;
-  if (r.winner === ME) return r.points * (r.from === null ? 6 : 4);
-  return -r.points * (r.from === null || r.from === ME ? 2 : 1);
-}
-function finishGame() {
-  if (!counted) {
-    counted = true;
-    settings.score += pointsFor(game.result);
-    if (settings.ladder && !game.result.wall) settings.level = Math.min(LEVELS.length - 1, Math.max(0, settings.level + (game.result.winner === ME ? 1 : -1)));
-    savePrefs();
-    saveGame();
-    announce(resultText());
-  }
-  render();
-}
+$('btnRetry').onclick = () => session.retry();
+$('btnTroubleUndo').onclick = () => session.takeBack();
+$('btnTroubleNew').onclick = () => session.start();
+$('btnReport').onclick = copyReport;
+// Whatever the session didn't catch itself, such as an error in a button. Errors
+// without details come from outside the page's own code.
+window.addEventListener('error', e => { if (e.error) session.fail(e.error); });
+window.addEventListener('unhandledrejection', e => { e.preventDefault(); session.fail(e.reason); });
 
 // ------------------------------------------------------------------ drawing
 
@@ -228,13 +98,14 @@ function finishGame() {
 const drawn = new Map();
 function setHTML(el, html) {
   if (drawn.get(el) === html) return;
-  const a = document.activeElement, inside = el.contains(a), key = inside && a.dataset.k;
+  const a = /** @type {any} */ (document.activeElement), inside = el.contains(a), key = inside && a.dataset.k;
   drawn.set(el, html);
   el.innerHTML = html;
   if (inside) (key && el.querySelector(`[data-k="${key}"]`) || el.querySelector('button'))?.focus({ preventScroll: true });
 }
 
 function rackHtml() {
+  const { game } = session;
   const hand = game.hands[ME], fresh = [...game.received], t = trainer.turn, clue = t.clue ? t.clue.areas.map(a => a.tile) : [], look = t.stage === 'challenged' ? t.challenge.tiles : [];
   const giving = game.phase === 'pass' || game.phase === 'courtesy', prop = t.proposal && t.proposal.type === 'discard' ? t.proposal.tile : null;
   let drawnAt = game.turn === ME && game.drawn !== null ? hand.lastIndexOf(game.drawn) : -1;
@@ -248,42 +119,50 @@ function rackHtml() {
 let cursor = 0;
 
 function oppHtml(s) {
+  const { game } = session;
   const over = game.phase === 'over', n = game.hands[s].length, turn = !over && game.phase === 'discard' && game.turn === s;
   return `<div class="opp${turn ? ' turn' : ''}"><div class="opp-name"><b>${SEAT_NAMES[s]}</b>${game.dealer === s ? ' <span class="east">East</span>' : ''}<span class="muted">${n} tiles</span></div>
     <div class="shown">${game.exposures[s].map(exposureHtml).join('')}${over ? `<span class="group">${game.hands[s].map(t => tileHtml(t)).join('')}</span>` : ''}</div></div>`;
 }
 function actionsHtml() {
+  const { game, busy } = session;
   const b = (act, label, primary = false, off = false) => `<button data-do="${act}" data-k="${act}"${primary ? ' class="primary"' : ''}${off ? ' disabled' : ''}>${label}</button>`;
   if (busy) return '';
   if (game.phase === 'pass') return b('give', `Pass ${picked.length} of 3 ${PASSES[game.passNo].dir}`, true, picked.length !== 3);
   if (game.phase === 'courtesy') return b('give', picked.length ? `Offer ${plural(picked.length, 'tile')} across` : 'Trade nothing', true);
   if (game.phase === 'vote') return b('yes', 'Second Charleston', true) + b('no', 'Stop passing');
-  if (canCall()) {
+  if (session.canCall()) {
     const { mahjong, sizes } = callOptions(view());
     return b('skip', 'Let it go') + sizes.map(n => b(`e${n}`, `Call for ${n}`)).join('') + (mahjong ? b('mahjong', 'Mahjong!') : '');
   }
   return '';
 }
 function waitingText() {
-  if (game.phase === 'over') return resultText();
+  const { game, busy } = session;
+  if (session.failure) return 'The game has stopped.';
+  if (game.phase === 'over') return resultText(game.result);
   if (game.phase === 'vote') return 'Do you want a second Charleston?';
   if (busy) return 'Playing your move.';
   return game.phase === 'discard' && game.turn !== ME ? `${SEAT_NAMES[game.turn]} is thinking.` : 'Everyone is looking at the discard.';
 }
 function messageText() {
+  const { game } = session;
+  if (session.failure) return '';
   if (flashText) return flashText;
   const got = game.received.length ? ` You got ${game.received.map(tileName).join(', ')}.` : '';
   if (game.phase === 'pass') return `${game.passNo < 3 ? 'First' : 'Second'} Charleston: pass three tiles ${PASSES[game.passNo].dir}.${got}`;
   if (game.phase === 'vote') return `First Charleston done.${got} A second one needs everyone to agree. The AIs do.`;
   if (game.phase === 'courtesy') return `Courtesy: trade up to three tiles with Across.${got}`;
-  if (game.phase === 'over') return resultText();
-  if (canCall()) return `${SEAT_NAMES[game.last.seat]} threw ${tileName(game.last.tile)}. You can call it.`;
+  if (game.phase === 'over') return resultText(game.result);
+  if (session.canCall()) return `${SEAT_NAMES[game.last.seat]} threw ${tileName(game.last.tile)}. You can call it.`;
   if (game.phase === 'discard' && game.turn === ME) return game.drawn === null ? `Throw a tile.${got}` : `You drew ${tileName(game.drawn)}. Throw a tile.`;
   return game.last ? `${SEAT_NAMES[game.last.seat]} threw ${tileName(game.last.tile)}.` : '';
 }
 
 function render() {
+  const { game, analysis, feedback, points } = session;
   if (!game) return;
+  $('trouble').hidden = !session.failure;
   trainer.sync();
   cursor = Math.min(cursor, game.hands[ME].length - 1);
   setHTML($('opps'), [3, 2, 1].map(oppHtml).join(''));
@@ -315,9 +194,9 @@ function render() {
   $('result').hidden = !over;
   if (over) {
     const r = game.result, pts = pointsFor(r), moments = feedback.filter(x => isMistake(x.grade.key)).sort((a, b) => b.grade.loss - a.grade.loss).slice(0, 3);
-    setHTML($('result'), `<h2>Game over</h2><p class="big">${resultText()}</p>${r.wall ? '' : `<div class="shown">${r.tiles.map((x, i) => `<span class="group">${Array(r.sizes[i]).fill(tileHtml(x)).join('')}</span>`).join('')}</div>`}
+    setHTML($('result'), `<h2>Game over</h2><p class="big">${resultText(r)}</p>${r.wall ? '' : `<div class="shown">${r.tiles.map((x, i) => `<span class="group">${Array(r.sizes[i]).fill(tileHtml(x)).join('')}</span>`).join('')}</div>`}
       <p>${pts ? `${pts > 0 ? '+' : ''}${pts} points for you.` : 'No points change hands.'}${settings.ladder && !r.wall ? ` Next opponent: ${LEVELS[settings.level].name}.` : ''}</p>
-      ${reviewHtml(reviewOf(store.rows, gameId), moments)}<div class="tr-actions"><button class="primary" data-do="again" data-k="again">Play again</button></div>`);
+      ${reviewHtml(reviewOf(store.rows, session.gameId), moments)}<div class="tr-actions"><button class="primary" data-do="again" data-k="again">Play again</button></div>`);
   }
   let dist = null;
   if (settings.dist && !over) {
@@ -333,15 +212,14 @@ function render() {
 // ------------------------------------------------------------------ controls
 
 const does = {
-  give: () => { const tiles = sorted(picked.map(i => game.hands[ME][i])); if (game.phase === 'courtesy' || passable(tiles, 3)) propose({ type: 'give', tiles }); },
-  yes: () => vote(true), no: () => vote(false), skip: () => propose({ type: 'skip' }), mahjong: declare, again: () => start(),
-  e3: () => propose({ type: 'expose', size: 3 }), e4: () => propose({ type: 'expose', size: 4 }), e5: () => propose({ type: 'expose', size: 5 }),
+  give: () => { const { game } = session, tiles = sorted(picked.map(i => game.hands[ME][i])); if (game.phase === 'courtesy' || passable(tiles, 3)) session.propose({ type: 'give', tiles }); },
+  yes: () => session.vote(true), no: () => session.vote(false), skip: () => session.propose({ type: 'skip' }), mahjong: () => session.declare(), again: () => session.start(),
+  e3: () => session.propose({ type: 'expose', size: 3 }), e4: () => session.propose({ type: 'expose', size: 4 }), e5: () => session.propose({ type: 'expose', size: 5 }),
 };
-function vote(yes) { past.push({ game, feedback: feedback.length, points: points.length }); game = apply(game, { type: 'vote', yes }); drive(); }
 const acts = {
   clue: () => trainer.clue(), best: () => trainer.showBest(), skip: () => trainer.act({ type: 'SKIPPED' }), insist: () => trainer.act({ type: 'INSISTED' }), withdraw: () => trainer.withdraw(),
   choose: id => trainer.act({ type: 'CHOSE', value: trainer.question.choices[id].value }),
-  next: () => { showNext = !showNext; const n = feedback.at(-1)?.next; if (showNext && n) announce([n.plan, ...n.watch, n.next].join(' ')); render(); },
+  next: () => { showNext = !showNext; const n = session.feedback.at(-1)?.next; if (showNext && n) announce([n.plan, ...n.watch, n.next].join(' ')); render(); },
 };
 function setVoice(on) {
   if (on && !speechAvailable()) { flash('Speech isn\'t available in this browser.'); return; }
@@ -350,40 +228,40 @@ function setVoice(on) {
 }
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('button');
+  const b = /** @type {any} */ (e.target).closest('button');
   if (!b) return;
   if (b.dataset.act) acts[b.dataset.act](b.dataset.id);
   else if (b.dataset.do) does[b.dataset.do]();
   else if (b.dataset.i !== undefined) {
-    const i = +b.dataset.i, q = trainer.question;
+    const { game, busy } = session, i = +b.dataset.i, q = trainer.question;
     cursor = i;
     const t = game.hands[ME][i], giving = (game.phase === 'pass' || game.phase === 'courtesy') && !busy;
     if (giving && t !== JOKER && !(q && q.input === 'tile' && settings.guide !== 'off')) toggle(i); else tapTile(t);
   }
 });
 $('rack').addEventListener('keydown', e => {
-  const n = game.hands[ME].length, to = { ArrowRight: cursor + 1, ArrowLeft: cursor - 1, Home: 0, End: n - 1 }[e.key];
+  const n = session.game.hands[ME].length, to = { ArrowRight: cursor + 1, ArrowLeft: cursor - 1, Home: 0, End: n - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
   cursor = (to + n) % n;
   render();
   $('rack').querySelector(`[data-i="${cursor}"]`).focus();
 });
-$('btnMahjong').onclick = declare;
-$('btnTrade').onclick = trade;
-$('btnUndo').onclick = takeBack;
+$('btnMahjong').onclick = () => session.declare();
+$('btnTrade').onclick = () => session.trade();
+$('btnUndo').onclick = () => session.takeBack();
 $('btnMute').onclick = () => setVoice(!settings.speak);
 $('btnRepeat').onclick = repeatLast;
-$('btnNew').onclick = () => { document.querySelector(`#levelList input[value="${settings.level}"]`).checked = true; $('newGame').showModal(); };
+$('btnNew').onclick = () => { find(`#levelList input[value="${settings.level}"]`).checked = true; $('newGame').showModal(); };
 $('dlgCancel').onclick = () => $('newGame').close();
-$('newGame').addEventListener('close', () => { if ($('newGame').returnValue === 'ok') start(+new FormData($('newGame').querySelector('form')).get('level')); $('newGame').returnValue = ''; });
+$('newGame').addEventListener('close', () => { if ($('newGame').returnValue === 'ok') session.start(+new FormData($('newGame').querySelector('form')).get('level')); $('newGame').returnValue = ''; });
 $('levelList').innerHTML = LEVELS.map((l, i) => `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1}. ${l.name}</b><small>${l.blurb}</small></span></label>`).join('');
 
-const KEYS = { c: () => trainer.canHelp() && trainer.clue(), h: () => trainer.canHelp() && trainer.showBest(), n: () => feedback.length && acts.next(), m: declare, j: trade, u: takeBack, s: () => setVoice(!settings.speak), r: repeatLast,
+const KEYS = { c: () => trainer.canHelp() && trainer.clue(), h: () => trainer.canHelp() && trainer.showBest(), n: () => session.feedback.length && acts.next(), m: () => session.declare(), j: () => session.trade(), u: () => session.takeBack(), s: () => setVoice(!settings.speak), r: repeatLast,
   p: () => { const first = $('actions').querySelector('button:not(:disabled)'); if (first) first.click(); } };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('newGame').open) { trainer.withdraw(); picked = []; render(); return; }
-  if (!settings.keys || e.ctrlKey || e.metaKey || e.altKey || $('newGame').open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!settings.keys || e.ctrlKey || e.metaKey || e.altKey || $('newGame').open || /^(INPUT|SELECT|TEXTAREA)$/.test(/** @type {any} */ (e.target).tagName)) return;
   const f = KEYS[e.key.toLowerCase()];
   if (f) { e.preventDefault(); f(); }
 });
@@ -400,24 +278,18 @@ bind('optDist', 'dist', el => el.checked);
 $('optSpeak').checked = settings.speak;
 $('optSpeak').onchange = e => setVoice(e.target.checked);
 $('btnForget').onclick = () => { store.clear(); flash('The coach has forgotten your earlier games.'); };
-for (const d of document.querySelectorAll('details[data-fold]')) {
+for (const d of /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll('details[data-fold]'))) {
   if (d.dataset.fold in settings.folds) d.open = settings.folds[d.dataset.fold];
   d.addEventListener('toggle', () => { settings.folds[d.dataset.fold] = d.open; savePrefs(); });
 }
 
 initAnnouncer($('announcer'));
 applyPrefs();
-// A saved game that no longer makes sense is dropped rather than stopping the page.
-function restore() {
-  const s = read(SAVE);
-  try {
-    if (!s || s.game.v !== 1 || s.game.hands.length !== 4 || !Array.isArray(s.feedback)) return false;
-    ({ game, gameId, feedback, points, counted } = s);
-    viewOf(game, ME); render();
-    return true;
-  } catch { game = null; feedback = []; points = []; return false; }
-}
-if (restore()) drive(); else start();
+// A saved game that can't be played on is dropped, and the player is told.
+let saved = null, dropped = false;
+try { saved = readGame(read(SAVE)); } catch (error) { dropped = true; log.add('dropped', error.message); }
+if (saved) session.restore(saved); else session.start();
+if (dropped) flash('Your saved game couldn\'t be opened, so this is a new one.', 15000);
 
-// For the console and the browser tests.
-window.tileFirst = { get game() { return game; }, get analysis() { return analysis; }, get turn() { return trainer.turn; }, get busy() { return busy; }, settings, set(g) { game = g; drive(); }, start };
+// For the console and the browser check.
+/** @type {any} */ (window).tileFirst = { get game() { return session.game; }, get analysis() { return session.analysis; }, get turn() { return trainer.turn; }, get busy() { return session.busy; }, get failure() { return session.failure; }, settings, session };

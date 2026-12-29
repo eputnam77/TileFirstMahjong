@@ -13,6 +13,7 @@ import { gradeAnswer, afterQuestion } from './questions.js';
 import { MAX_CHALLENGES } from './challenge.js';
 import { keyOf } from './evaluate.js';
 
+/** @type {Readonly<import('./types.js').Turn>} */
 export const initialTurn = Object.freeze({
   stage: 'waiting', node: null,
   questions: [],     // still to ask before the move, the current one first
@@ -66,4 +67,5 @@ const handlers = {
   INSISTED: t => t.stage === 'challenged' || t.stage === 'checking' ? { ...t, stage: 'playing', challenge: null } : t,
   PLAYED: t => t.stage === 'playing' ? { ...initialTurn, recent: [t.answers.map(a => a.step).concat(t.expected ? t.expected.question.step : []), ...t.recent].slice(0, 2) } : t,
 };
+/** @type {(t: import('./types.js').Turn, event: any) => import('./types.js').Turn} */
 export const turnReducer = (t, event) => handlers[event.type] ? handlers[event.type](t, event) : t;
