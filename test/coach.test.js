@@ -67,7 +67,7 @@ test('throwing a joker is explained by what the hand still needs', () => {
   // Weather Vane: all pairs, one tile short.
   const { view, analysis } = start([0, 0, 9, 9, 18, 27, 27, 28, 28, 29, 29, 30, 30, JOKER]), joker = analysis.moves.find(m => m.key === `d${JOKER}`);
   assert.equal(analysis.moves[0], joker);
-  assert.match(whyGood(analysis, joker, view)[0], /Weather Vane only needs pairs or singles/);
+  assert.match(whyGood(analysis, joker, view)[0], /Weather Vane needs only pairs or singles/);
 });
 test('what\'s next never talks about discards while tiles are still being passed', () => {
   for (const { analysis } of spots.filter(s => s.view.phase === 'pass')) {

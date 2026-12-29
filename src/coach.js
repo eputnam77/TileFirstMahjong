@@ -13,7 +13,7 @@ const lossOf = (best, m) => Math.max(0, chance(best.value) - chance(m.value), be
 export const GRADES = [
   { key: 'best', label: 'Best', upTo: 0.006, color: '#6fcf97' },
   { key: 'good', label: 'Good', upTo: 0.03, color: '#a8d5a2' },
-  { key: 'inaccuracy', label: 'Slightly off', upTo: 0.06, color: '#f2d16b' },
+  { key: 'inaccuracy', label: 'Not the best', upTo: 0.06, color: '#f2d16b' },
   { key: 'mistake', label: 'Mistake', upTo: 0.12, color: '#f0a35e' },
   { key: 'blunder', label: 'Big mistake', upTo: Infinity, color: '#ec7a6c' },
 ];
@@ -60,35 +60,35 @@ const whoNeeds = (view, tile) => view.exposures.flatMap((list, seat) => seat !==
 // Why a choice is worth making, best reason first.
 export function whyGood(an, m, view) {
   const { move } = m, out = [], before = countsOf(view.hand), d = distOf(an, m), top = lineOf(m);
-  if (move.type === 'mahjong') return [`Your hand is complete: ${m.lines[0].hand.line.name}.`];
+  if (move.type === 'mahjong') return [`Completes your hand: ${m.lines[0].hand.line.name}.`];
   if (move.type === 'expose') {
     const was = nearest(an, before, view.exposures[view.seat])[0]?.dist ?? 14;
-    if (d < was) out.push(`It takes you from ${was} to ${away(d)}.`);
+    if (d < was) out.push(`Takes you from ${was} to ${away(d)}.`);
     const left = an.unseen[view.last.tile];
-    if (left <= 1) out.push(left ? 'Only one more is out there.' : 'It\'s the last one.');
-    if (top) out.push(`${top} still works with the group on show.`);
+    if (left <= 1) out.push(left ? 'Only one more is left.' : 'This is the last one.');
+    if (top) out.push(`Still works for ${top}.`);
     return out;
   }
   if (move.type === 'skip') {
     const was = d, calls = an.moves.filter(x => x.move.type === 'expose');
-    if (calls.length && calls.every(x => distOf(an, x) >= was)) out.push('Calling wouldn\'t bring you any closer.');
-    else out.push('Calling would lock you into fewer lines.');
-    if (top) out.push(`You keep ${top} open${m.lines[0].hand.line.closed ? ', which has to stay concealed' : ''}.`);
+    if (calls.length && calls.every(x => distOf(an, x) >= was)) out.push('Calling wouldn\'t bring you closer.');
+    else out.push('Calling would leave you fewer lines.');
+    if (top) out.push(`Keeps ${top} open${m.lines[0].hand.line.closed ? ', which must stay concealed' : ''}.`);
     return out;
   }
   const gone = move.type === 'discard' ? [move.tile] : move.tiles;
-  if (!gone.length) return ['Every tile you hold is doing something.'];
+  if (!gone.length) return ['Every tile you hold is useful.'];
   if (gone[0] === JOKER) {
     const stuck = m.lines[0] && m.lines[0].p > 0 && !missing(m.lines[0].hand, m.counts, m.exposures).some(n => n.big);
-    return [stuck ? `${top} only needs pairs or singles now, and a joker can't stand in for those.` : 'Your hand has little chance left.', 'Nobody can call a joker, so it\'s a safe throw.'];
+    return [stuck ? `${top} needs only pairs or singles now, and jokers can't fill those.` : 'Your hand has little chance left.', 'Safe to throw: nobody can call a joker.'];
   }
   const near = nearest(an, before, m.exposures, 1), idle = uniq(gone).filter(t => !near.some(({ hand }) => uses(hand, t)));
-  if (idle.length === uniq(gone).length) out.push(`None of your closest lines uses ${gone.length > 1 ? 'them' : 'it'}.`);
-  else if (idle.length) out.push(`None of your closest lines uses ${listTiles(idle)}.`);
-  if (top) out.push(`It keeps ${top} going: you're ${away(d)}.`);
+  if (idle.length === uniq(gone).length) out.push(`Your closest lines don't use ${gone.length > 1 ? 'them' : 'it'}.`);
+  else if (idle.length) out.push(`Your closest lines don't use ${listTiles(idle)}.`);
+  if (top) out.push(`Keeps ${top} going, ${away(d)}.`);
   if (move.type === 'discard') {
     const others = an.moves.some(x => x.danger > 0.06);
-    if (others && m.danger < 0.02) out.push('It looks safe against what\'s showing.');
+    if (others && m.danger < 0.02) out.push('Looks safe against what\'s showing.');
   }
   return out;
 }
@@ -98,17 +98,17 @@ export function whyBad(an, m, view) {
   const best = an.moves[0], { move } = m, out = [];
   if (m === best) return out;
   if (best.move.type === 'mahjong') return [`You had mahjong: ${best.lines[0].hand.line.name}.`];
-  if (move.type === 'discard' && move.tile === JOKER) out.push('A joker fits any group of three or more, so it\'s nearly always worth keeping.');
+  if (move.type === 'discard' && move.tile === JOKER) out.push('Gives up a joker, which fits any group of three or more.');
   const lost = broken(an, m, best), d = distOf(an, m), b = distOf(an, best);
   if (lost.length) out.push(`${lost[0].line} needs ${lost.length > 1 && lost[1].line === lost[0].line ? join(lost.filter(x => x.line === lost[0].line).map(x => tileName(x.tile))) : `that ${tileName(lost[0].tile)}`}.`);
-  if (d > b) out.push(`It leaves you ${away(d)} instead of ${b}.`);
+  if (d > b) out.push(`Leaves you ${away(d)}, not ${b}.`);
   if (m.danger > best.danger + 0.04) {
     const [seat] = whoNeeds(view, move.tile);
-    if (seat !== undefined) out.push(`${SEAT_NAMES[seat]} may be waiting for it: their exposed tiles fit lines that use it.`);
+    if (seat !== undefined) out.push(`${SEAT_NAMES[seat]} may want it: it fits their exposed tiles.`);
   }
-  if (move.type === 'expose' && !out.length) out.push('The group is locked once it\'s on show, and that rules out lines you still had.');
-  if (move.type === 'skip' && best.move.type === 'expose' && !out.length) out.push(`Calling would have moved ${lineOf(best) || 'your hand'} along.`);
-  if (!out.length) out.push(`It leaves fewer ways to finish: about ${pct(chance(m.p))} to win, against ${pct(chance(best.p))}.`);
+  if (move.type === 'expose' && !out.length) out.push('Locks the group, which rules out lines you still had.');
+  if (move.type === 'skip' && best.move.type === 'expose' && !out.length) out.push(`Calling would have helped ${lineOf(best) || 'your hand'}.`);
+  if (!out.length) out.push(`Leaves fewer ways to win: about ${pct(chance(m.p))}, not ${pct(chance(best.p))}.`);
   return out;
 }
 
@@ -154,13 +154,13 @@ export const winners = (counts, exposures, unseen) => unseen.flatMap((n, t) => {
 // passing: the Charleston isn't over, so nothing can be thrown or called yet.
 export function whatsNext({ counts, exposures, lines, unseen, passing = false }) {
   const line = lines.find(l => l.p > 0) || lines[0];
-  if (!line) return { plan: 'No line on the card can still be finished. Play safe: throw tiles that are already on the table.', watch: [], next: '', tiles: [] };
+  if (!line) return { plan: 'No line can still be finished. Play safe: throw tiles already on the table.', watch: [], next: '', tiles: [] };
   const { hand } = line, need = missing(hand, counts, exposures), dist = closestDist(hand, counts, exposures);
   const second = lines.find(l => l.hand.line.id !== hand.line.id && l.p > line.p * 0.35), jokers = counts[JOKER];
   const plan = `Aim for ${hand.line.name}: ${dist === 1 ? 'one more tile' : `${dist} more tiles`}. ${hand.line.note}${second ? ` ${second.hand.line.name} is your backup.` : ''}`;
   const last = winners(counts, exposures, unseen);
   if (last.length) {
-    return { plan, tiles: last, watch: [`Any ${join(last.map(tileName)).replace(/ and /, ' or ')} wins, drawn or thrown.`], next: 'You\'re one tile away. Check every discard, and call mahjong when you see it.' };
+    return { plan, tiles: last, watch: [`Any ${join(last.map(tileName)).replace(/ and /, ' or ')} wins, drawn or thrown.`], next: 'Check every discard, and call mahjong when you see it.' };
   }
   const call = hand.line.closed ? [] : need.filter(n => n.big && n.n <= 1 + jokers), draw = need.filter(n => !call.includes(n)), left = n => `${tileName(n.tile)} (${unseen[n.tile]} not seen)`;
   if (passing) {
@@ -172,9 +172,9 @@ export function whatsNext({ counts, exposures, lines, unseen, passing = false })
   ].filter(Boolean);
   const pairs = need.filter(n => !n.big);
   const next = hand.line.closed ? 'Don\'t call anything except your last tile. Keep what both lines share, and let the rest go.'
-    : pairs.length ? `Finish ${join(pairs.map(n => tileName(n.tile)))} early: jokers can't stand in for pairs or singles, and you can only call them for mahjong.`
-    : call.length ? 'Have your answer ready before the next discard, so you know at once whether to call.'
-    : 'Build your bigger groups first. Hold on to jokers, and let go of tiles your plan doesn\'t use.';
+    : pairs.length ? `Finish ${join(pairs.map(n => tileName(n.tile)))} early: jokers can't fill pairs or singles, and you can call them only for mahjong.`
+    : call.length ? 'Decide now what you\'ll call, before the next discard.'
+    : 'Build your bigger groups first. Keep jokers, and throw tiles your plan doesn\'t use.';
   return { plan, watch, next, tiles: need.map(n => n.tile) };
 }
 function closestDist(hand, counts, exposures) {
