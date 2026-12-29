@@ -62,8 +62,10 @@ Serve this folder with any static web server and open `index.html`. No build is 
 
 | Command | Does |
 |---|---|
-| `npm install` | Gets esbuild, for the build |
+| `npm install` | Gets the tools that build and check the game |
 | `npm test` | Runs the tests |
+| `npm run lint`, `npm run types` | Check the code |
+| `npm run browser -- --all` | Plays the page in headless Edge or Chrome |
 | `npm run build` | Builds the site into `dist/` |
 | `node tools/levels.js` | Plays the AI levels against each other |
 | `node tools/coach-audit.js` | Checks the coach's grades against a deeper read |

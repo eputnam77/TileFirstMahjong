@@ -99,3 +99,4 @@ test('a view holds nothing hidden', () => {
   assert.equal(viewOf({ ...s, turn: 1, drawn: 5 }, 0).drawn, null);
   assert.equal(unseenBy(viewOf(s, 0)).reduce((a, b) => a + b, 0), 152 - s.hands[0].length);
 });
+test('an action that doesn\'t exist is refused', () => { for (const type of ['nonsense', 'toString']) assert.throws(() => apply(playing(), { type }), { name: 'RuleError' }); });

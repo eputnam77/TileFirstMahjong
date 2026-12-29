@@ -61,3 +61,20 @@ test('a read survives the trip from the worker, and a broken worker is replaced'
   const dying = { postMessage() { setTimeout(() => dying.onerror(), 5); } };
   assert.deepEqual(await createEngine(() => dying).analyze(v, { samples: 30 }), an);
 });
+test('a worker that goes quiet, or sends junk, is replaced', async () => {
+  const v = viewOf(newGame({ seed: 7 }), 0), an = analyze(v, { samples: 30 });
+  let ended = 0, sent = 0;
+  const quiet = { postMessage() { sent++; }, terminate() { ended++; } }, engine = createEngine(() => quiet, { limit: 20 });
+  assert.deepEqual(await Promise.all([engine.analyze(v, { samples: 30 }), engine.choose(v, 0)]), [an, choose(v, 0)]);
+  assert.equal(ended, 1);
+  assert.deepEqual(await engine.analyze(v, { samples: 30 }), an);
+  assert.equal(sent, 2, 'it is not asked again');
+  const garbled = { postMessage() { setTimeout(() => garbled.onmessageerror(), 5); } };
+  assert.deepEqual(await createEngine(() => garbled).analyze(v, { samples: 30 }), an);
+  const refusing = { postMessage() { throw new Error('can\'t be copied'); } };
+  assert.deepEqual(await createEngine(() => refusing).analyze(v, { samples: 30 }), an);
+});
+test('a request that can\'t be answered anywhere fails, and doesn\'t hang', async () => {
+  const failing = { postMessage({ id }) { setTimeout(() => failing.onmessage({ data: { id, error: 'broken' } }), 5); } };
+  for (const make of [() => failing, () => { throw new Error('no workers here'); }]) await assert.rejects(createEngine(make).analyze({}, {}), { name: 'EngineError' });
+});

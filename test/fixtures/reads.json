@@ -1,0 +1,122 @@
+{
+ "game 700, seq 0, seat 0": {
+  "best": "g5,6,15",
+  "chance": 0.044,
+  "line": "four-winds-echo"
+ },
+ "game 700, seq 30, seat 3": {
+  "best": "d26",
+  "chance": 0.008,
+  "line": "switchback"
+ },
+ "game 700, seq 64, seat 0": {
+  "best": "d33",
+  "chance": 0.042,
+  "line": "four-winds-echo"
+ },
+ "game 700, seq 98, seat 0": {
+  "best": "d33",
+  "chance": 0.049,
+  "line": "four-winds-echo"
+ },
+ "game 700, seq 130, seat 3": {
+  "best": "d1",
+  "chance": 0.053,
+  "line": "switchback"
+ },
+ "game 700, seq 164, seat 0": {
+  "best": "d10",
+  "chance": 0.091,
+  "line": "south-west"
+ },
+ "game 701, seq 0, seat 1": {
+  "best": "g8,11,19",
+  "chance": 0.055,
+  "line": "south-west"
+ },
+ "game 701, seq 24, seat 1": {
+  "best": "d13",
+  "chance": 0.285,
+  "line": "garden-path"
+ },
+ "game 701, seq 54, seat 1": {
+  "best": "d10",
+  "chance": 0.206,
+  "line": "garden-path"
+ },
+ "game 701, seq 82, seat 1": {
+  "best": "d24",
+  "chance": 0.707,
+  "line": "switchback"
+ },
+ "game 701, seq 112, seat 0": {
+  "best": "d4",
+  "chance": 0.051,
+  "line": "garden-path"
+ },
+ "game 701, seq 142, seat 3": {
+  "best": "d16",
+  "chance": 0.001,
+  "line": "garden-path"
+ },
+ "game 702, seq 0, seat 2": {
+  "best": "g11,17,21",
+  "chance": 0.079,
+  "line": "four-winds-echo"
+ },
+ "game 702, seq 31, seat 2": {
+  "best": "d1",
+  "chance": 0.006,
+  "line": "garden-path"
+ },
+ "game 702, seq 69, seat 3": {
+  "best": "d20",
+  "chance": 0.056,
+  "line": "three-voices"
+ },
+ "game 702, seq 105, seat 0": {
+  "best": "d25",
+  "chance": 0.071,
+  "line": "twin-mirrors"
+ },
+ "game 702, seq 140, seat 0": {
+  "best": "d2",
+  "chance": 0.41,
+  "line": "twin-mirrors"
+ },
+ "game 702, seq 177, seat 2": {
+  "best": "d26",
+  "chance": 0.112,
+  "line": "switchback"
+ },
+ "game 703, seq 0, seat 3": {
+  "best": "g0,8,9",
+  "chance": 0.009,
+  "line": "north-east"
+ },
+ "game 703, seq 42, seat 0": {
+  "best": "d16",
+  "chance": 0.021,
+  "line": "switchback"
+ },
+ "game 703, seq 88, seat 3": {
+  "best": "d18",
+  "chance": 0.001,
+  "line": "garden-path"
+ },
+ "game 703, seq 132, seat 0": {
+  "best": "d12",
+  "chance": 0.045,
+  "line": "garden-path"
+ },
+ "game 703, seq 178, seat 2": {
+  "best": "d13",
+  "chance": 0.005,
+  "line": "garden-path"
+ },
+ "game 703, seq 224, seat 1": {
+  "best": "d14",
+  "chance": 0,
+  "line": "switchback"
+ }
+}

@@ -37,8 +37,8 @@ export function expand(line) {
 }
 
 export const LINES = CARD.sections.flatMap(s => s.lines.map(l => ({ ...l, section: s.id, sectionName: s.name })));
-export const HANDS = LINES.flatMap(expand);
-HANDS.forEach((h, i) => { h.id = i; });
+/** @type {import('./types.js').Hand[]} */
+export const HANDS = LINES.flatMap(expand).map((h, id) => ({ ...h, id }));
 export const sectionName = id => CARD.sections.find(s => s.id === id).name;
 
 // ------------------------------------------------------------------ what a hand can still become

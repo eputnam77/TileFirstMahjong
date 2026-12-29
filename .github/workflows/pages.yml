@@ -1,7 +1,6 @@
 # Tests and builds every push and pull request; publishes the game to GitHub
-# Pages on a push to main: runs the tests, builds the site with
-# tools/build.js, and
-# deploys it. Needs Settings > Pages > Source: "GitHub Actions".
+# Pages on a push to main: checks the code, builds
+# the site with tools/build.js, plays it in a browser, and deploys it. Needs Settings > Pages > Source: "GitHub Actions".
 #
 # The build job (which runs npm's install scripts) can only read the repo; only
 # the deploy job, which runs no project code, can write to Pages. Actions are
@@ -31,8 +30,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run types
       - run: npm test
-      - run: node tools/build.js
+      - run: npm run build
+      - run: node tools/browser-check.js --all --dir dist
+        timeout-minutes: 3
       - if: github.event_name != 'pull_request' && vars.PUBLISH_PAGES == 'true'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

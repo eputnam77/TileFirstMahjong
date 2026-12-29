@@ -3,6 +3,7 @@
 // back to. Seats 0-3; play goes 0, 1, 2, 3, and seat + 1 is the player on the
 // right. Pure: no DOM, testable in node.
 import { JOKER, TYPES, copies, countsOf, fullSet, rng, shuffle, sorted, uniq, without } from './tiles.js';
+import { RuleError } from './errors.js';
 import { openTo, distance, reachable, closest, winning } from './card.js';
 
 // The Charleston: how many seats to the right each pass goes.
@@ -13,6 +14,7 @@ export const PASSES = [
 
 // phase: 'pass' (passNo says which) -> 'vote' after the third -> 'courtesy'
 //   -> 'discard' (turn has 14 tiles) -> 'call' (others may claim) -> ... -> 'over'
+/** @returns {import('./types.js').State} */
 export function newGame({ seed = 1, dealer = 0 } = {}) {
   const wall = shuffle(fullSet(), rng(seed)), hands = [0, 1, 2, 3].map(() => []);
   for (let s = 0; s < 4; s++) hands[(dealer + s) % 4] = sorted(wall.splice(0, s === 0 ? 14 : 13));
@@ -21,7 +23,7 @@ export function newGame({ seed = 1, dealer = 0 } = {}) {
 
 const remove = (hand, tiles) => {
   const out = without(hand, tiles);
-  if (!out) throw new Error('That tile isn\'t in the hand.');
+  if (!out) throw new RuleError('That tile isn\'t in the hand.');
   return out;
 };
 
@@ -36,7 +38,7 @@ function draw(s, seat) {
 
 function win(s, seat, from) {
   const hand = winning(countsOf(s.hands[seat]), s.exposures[seat]);
-  if (!hand) throw new Error('That hand isn\'t on the card.');
+  if (!hand) throw new RuleError('That hand isn\'t on the card.');
   s.phase = 'over';
   s.result = { winner: seat, from, line: hand.line.id, name: hand.line.name, section: hand.line.sectionName, points: hand.line.points, tiles: hand.tiles, sizes: hand.sizes };
 }
@@ -46,7 +48,7 @@ export const passable = (tiles, n) => tiles.length === n && !tiles.includes(JOKE
 const actions = {
   // picks: three tiles from each seat, passed at the same time.
   pass(s, { picks }) {
-    if (s.phase !== 'pass' || !picks.every(p => passable(p, 3))) throw new Error('Pass three tiles, and no jokers.');
+    if (s.phase !== 'pass' || !picks.every(p => passable(p, 3))) throw new RuleError('Pass three tiles, and no jokers.');
     const by = PASSES[s.passNo].by, left = s.hands.map((h, i) => remove(h, picks[i]));
     s.hands = left.map((h, i) => sorted([...h, ...picks[(i - by + 4) % 4]]));
     s.received = sorted(picks[(4 - by) % 4]);
@@ -54,13 +56,13 @@ const actions = {
     s.passNo++;
   },
   vote(s, { yes }) {
-    if (s.phase !== 'vote') throw new Error('Nothing to vote on.');
+    if (s.phase !== 'vote') throw new RuleError('Nothing to vote on.');
     s.phase = yes ? 'pass' : 'courtesy';
     s.received = [];
   },
   // Up to three tiles with the player across; the smaller offer decides how many.
   courtesy(s, { picks }) {
-    if (s.phase !== 'courtesy' || !picks.every(p => p.length <= 3 && passable(p, p.length))) throw new Error('Offer up to three tiles, and no jokers.');
+    if (s.phase !== 'courtesy' || !picks.every(p => p.length <= 3 && passable(p, p.length))) throw new RuleError('Offer up to three tiles, and no jokers.');
     const n = [0, 1, 0, 1].map(i => Math.min(picks[i].length, picks[i + 2].length)), give = picks.map((p, i) => p.slice(0, n[i]));
     s.hands = s.hands.map((h, i) => sorted([...remove(h, give[i]), ...give[(i + 2) % 4]]));
     s.received = sorted(give[2]);
@@ -70,16 +72,16 @@ const actions = {
   // Trades a real tile for the joker in anyone's exposed group.
   swap(s, { owner, index }) {
     const e = s.exposures[owner][index];
-    if (s.phase !== 'discard' || !e || !e.jokers) throw new Error('No joker to trade for there.');
+    if (s.phase !== 'discard' || !e || !e.jokers) throw new RuleError('No joker to trade for there.');
     s.hands[s.turn] = sorted([...remove(s.hands[s.turn], [e.tile]), JOKER]);
     s.exposures[owner] = s.exposures[owner].map((x, i) => i === index ? { ...x, jokers: x.jokers - 1 } : x);
   },
   mahjong(s) {
-    if (s.phase !== 'discard') throw new Error('It isn\'t your turn.');
+    if (s.phase !== 'discard') throw new RuleError('It isn\'t your turn.');
     win(s, s.turn, null);
   },
   discard(s, { tile }) {
-    if (s.phase !== 'discard') throw new Error('Nothing to discard now.');
+    if (s.phase !== 'discard') throw new RuleError('Nothing to discard now.');
     s.hands[s.turn] = remove(s.hands[s.turn], [tile]);
     s.last = { tile, seat: s.turn };
     s.drawn = null;
@@ -89,15 +91,15 @@ const actions = {
   // claims: per seat, null or { type: 'mahjong' } or { type: 'expose', size }.
   // Mahjong comes first, then whoever is next in turn.
   resolve(s, { claims }) {
-    if (s.phase !== 'call') throw new Error('No discard to claim.');
+    if (s.phase !== 'call') throw new RuleError('No discard to claim.');
     const { tile, seat } = s.last, order = [1, 2, 3].map(i => (seat + i) % 4).filter(i => claims[i]);
     const who = order.find(i => claims[i].type === 'mahjong') ?? order[0];
     if (who === undefined) { s.discards = [...s.discards, { tile, seat }]; draw(s, (seat + 1) % 4); return; }
-    if (tile === JOKER) throw new Error('A discarded joker can\'t be claimed.');
+    if (tile === JOKER) throw new RuleError('A discarded joker can\'t be claimed.');
     if (claims[who].type === 'mahjong') { s.hands[who] = sorted([...s.hands[who], tile]); win(s, who, seat); return; }
     const { size } = claims[who], own = Math.min(size - 1, s.hands[who].filter(t => t === tile).length), jokers = size - 1 - own;
     const exposure = { tile, size, jokers };
-    if (size < 3 || !openTo([...s.exposures[who], exposure]).length) throw new Error('No line on the card uses that group.');
+    if (size < 3 || !openTo([...s.exposures[who], exposure]).length) throw new RuleError('No line on the card uses that group.');
     s.hands[who] = remove(s.hands[who], [...Array(own).fill(tile), ...Array(jokers).fill(JOKER)]);
     s.exposures[who] = [...s.exposures[who], exposure];
     s.turn = who;
@@ -105,7 +107,9 @@ const actions = {
   },
 };
 
+/** @param {import('./types.js').State} state @param {any} action @returns {import('./types.js').State} */
 export function apply(state, action) {
+  if (!Object.hasOwn(actions, action.type)) throw new RuleError(`There's no "${action.type}" action.`);
   const s = { ...state, hands: [...state.hands], exposures: [...state.exposures], wall: [...state.wall], seq: state.seq + 1 };
   actions[action.type](s, action);
   return s;
@@ -115,6 +119,7 @@ export function apply(state, action) {
 
 // Everything the AI and the coach may use: nothing here depends on another
 // player's hidden tiles or on the order of the wall.
+/** @param {import('./types.js').State} s @param {number} seat @returns {import('./types.js').View} */
 export function viewOf(s, seat) {
   return {
     seat, phase: s.phase, seq: s.seq, dealer: s.dealer, passNo: s.passNo, turn: s.turn, hand: s.hands[seat], drawn: s.turn === seat ? s.drawn : null,
@@ -123,6 +128,7 @@ export function viewOf(s, seat) {
 }
 
 // Tiles by type that this seat hasn't seen: in the wall or another player's hand.
+/** @param {import('./types.js').View} view @returns {number[]} */
 export function unseenBy(view) {
   const u = Array.from({ length: TYPES }, (_, t) => copies(t));
   for (const t of view.hand) u[t]--;
@@ -137,6 +143,7 @@ const WORTH_ASKING = 2;
 
 // What this seat may do with the discard: { mahjong, sizes }. sizes: groups it
 // can expose that fit a line it could still reasonably make.
+/** @param {import('./types.js').View} view @returns {{ mahjong: boolean, sizes: number[] }} */
 export function callOptions(view) {
   const none = { mahjong: false, sizes: [] };
   if (view.phase !== 'call' || view.last.seat === view.seat || view.last.tile === JOKER) return none;

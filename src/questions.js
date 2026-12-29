@@ -182,7 +182,7 @@ export function pickQuestions(ctx, { often = 'every', recent = [], misses = {}, 
   if (ctx.view.phase === 'discard' && winning(countsOf(ctx.view.hand), mineOf(ctx))) for (const k of Object.keys(weights)) if (k !== 'distance') weights[k] = 0;
   const count = +draw({ 1: odds[0], 2: odds[1], 3: odds[2] }, random), chosen = new Map();
   let after = false;
-  while (chosen.size + after < count) {
+  while (chosen.size + (after ? 1 : 0) < count) {
     const step = draw(weights, random);
     if (!step) break;
     weights[step] = 0;

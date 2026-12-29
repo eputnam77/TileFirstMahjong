@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>TileFirst Mahjong</title>
 <meta name="description" content="Learn American mahjong by playing. Full games against AI players, with a coach that asks before you move, stops serious mistakes, and explains every decision.">
 <meta name="theme-color" content="#2f6b57">
@@ -34,6 +35,18 @@
       <div id="rack" class="rack" role="group" aria-label="Your tiles. Use the arrow keys to move and Enter to choose."></div>
     </div>
     <div id="message" class="message"></div>
+    <section id="trouble" class="card trouble" aria-label="Something went wrong" hidden>
+      <h2>Something went wrong</h2>
+      <p>The game has stopped. This is a fault in the game, not something you did.</p>
+      <div class="tr-actions">
+        <button id="btnRetry" class="primary" type="button">Try again</button>
+        <button id="btnTroubleUndo" type="button">Take back my last move</button>
+        <button id="btnTroubleNew" type="button">New game</button>
+        <button id="btnReport" type="button">Copy problem report</button>
+      </div>
+      <p class="small muted">The report holds this game, the error and your browser's name. It's only copied, never sent.</p>
+      <textarea id="report" class="report" readonly rows="6" aria-label="Problem report" hidden></textarea>
+    </section>
     <div id="announcer" class="sr-only" aria-live="polite"></div>
     <div id="actions" class="controls actions" hidden></div>
     <div class="controls tools">
