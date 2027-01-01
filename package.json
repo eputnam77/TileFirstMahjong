@@ -13,11 +13,11 @@
     "build": "node tools/build.js"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
-    "esbuild": "0.25.10",
-    "eslint": "9.39.5",
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
     "globals": "17.15.1",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": ">=22"
